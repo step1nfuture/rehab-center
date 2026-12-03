@@ -1,4 +1,5 @@
 import sqlalchemy as sa
+from flask_login import UserMixin
 from sqlalchemy.dialects.postgresql import ExcludeConstraint
 from sqlalchemy.ext.mutable import MutableDict
 
@@ -16,7 +17,7 @@ class Role(db.Model):
     users = db.relationship("User", back_populates="role")
 
 
-class User(db.Model):
+class User(UserMixin, db.Model):
     __tablename__ = "users"
 
     id = sa.Column(sa.Integer, primary_key=True)
@@ -97,6 +98,25 @@ class Patient(db.Model):
     user = db.relationship("User", back_populates="patient")
     plans = db.relationship("RehabPlan", back_populates="patient")
     bookings = db.relationship("EquipmentBooking", back_populates="patient")
+    rehabilitation_requests = db.relationship("RehabRequest", back_populates="patient")
+
+
+class RehabRequest(db.Model):
+    __tablename__ = "rehab_requests"
+    __table_args__ = (
+        sa.CheckConstraint(
+            "status IN ('submitted', 'assigned', 'completed', 'declined')", name="valid_status"
+        ),
+        sa.Index("ix_rehab_requests_patient_created", "patient_id", "created_at"),
+    )
+
+    id = sa.Column(sa.Integer, primary_key=True)
+    patient_id = sa.Column(sa.ForeignKey("patients.id"), nullable=False)
+    reason = sa.Column(EncryptedString(), nullable=False)
+    status = sa.Column(sa.String(16), nullable=False, server_default="submitted")
+    created_at = sa.Column(sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now())
+
+    patient = db.relationship("Patient", back_populates="rehabilitation_requests")
 
 
 class RehabPlan(db.Model):

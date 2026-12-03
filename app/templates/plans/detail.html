@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}План восстановления{% endblock %}
+{% block content %}
+<h1>План восстановления</h1>
+<dl>
+  <dt>Цель</dt>
+  <dd>{{ plan.goal }}</dd>
+  <dt>Дата начала</dt>
+  <dd>{{ plan.start_date.strftime("%d.%m.%Y") }}</dd>
+  {% if plan.end_date %}
+    <dt>Дата окончания</dt>
+    <dd>{{ plan.end_date.strftime("%d.%m.%Y") }}</dd>
+  {% endif %}
+  <dt>Статус</dt>
+  <dd>{{ status_labels[plan.status] }}</dd>
+</dl>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Личный кабинет{% endblock %}
+{% block content %}
+<h1>Личный кабинет</h1>
+<p>{{ current_user.patient.full_name if current_user.patient else current_user.username }}</p>
+{% if current_user.role.name == "patient" and current_user.patient %}
+  <p><a href="{{ url_for('patients.requests') }}">Заявки на реабилитацию</a></p>
+  <p><a href="{{ url_for('plans.my_plans') }}">Мои планы восстановления</a></p>
+{% elif current_user.role.name in ("therapist", "admin") %}
+  <p><a href="{{ url_for('plans.workspace') }}">Раздел сотрудников</a></p>
+{% endif %}
+<form method="post" action="{{ url_for('auth.logout') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button type="submit">Выйти</button>
+</form>
+{% endblock %}

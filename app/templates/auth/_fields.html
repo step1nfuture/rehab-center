@@ -1,0 +1,9 @@
+{% macro render_field(field, autocomplete) %}
+  <p>
+    {{ field.label }}<br>
+    {{ field(autocomplete=autocomplete) }}
+    {% for error in field.errors %}
+      <span role="alert">{{ error }}</span>
+    {% endfor %}
+  </p>
+{% endmacro %}

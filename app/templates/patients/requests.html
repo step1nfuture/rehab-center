@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "auth/_fields.html" import render_field %}
+{% block title %}Заявки на реабилитацию{% endblock %}
+{% block content %}
+<h1>Заявки на реабилитацию</h1>
+{% for message in get_flashed_messages(category_filter=["success"]) %}
+  <p role="status">{{ message }}</p>
+{% endfor %}
+<form method="post">
+  {{ form.hidden_tag() }}
+  {{ render_field(form.reason, "off") }}
+  <button type="submit">Подать заявку</button>
+</form>
+<h2>Мои заявки</h2>
+{% if applications %}
+  <ul>
+    {% for application in applications %}
+      <li>
+        <time datetime="{{ application.created_at.date().isoformat() }}">{{ application.created_at.strftime("%d.%m.%Y") }}</time>
+        <strong>{{ status_labels[application.status] }}</strong>
+        <p>{{ application.reason }}</p>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p>У вас пока нет заявок.</p>
+{% endif %}
+{% endblock %}

@@ -1,6 +1,9 @@
 from flask import Flask, render_template
+from flask_bcrypt import Bcrypt
+from flask_login import LoginManager
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
+from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import MetaData
 
 from config import load_config
@@ -14,6 +17,11 @@ db = SQLAlchemy(metadata=MetaData(naming_convention={
     "pk": "pk_%(table_name)s",
 }))
 migrate = Migrate()
+bcrypt = Bcrypt()
+csrf = CSRFProtect()
+login_manager = LoginManager()
+login_manager.login_view = "auth.login"
+login_manager.login_message = None
 
 
 def create_app(test_config=None):
@@ -25,11 +33,16 @@ def create_app(test_config=None):
         raise RuntimeError("Укажите DATABASE_URL в .env.")
 
     db.init_app(app)
+    bcrypt.init_app(app)
+    csrf.init_app(app)
+    login_manager.init_app(app)
     from app import models
     from app.blueprints import register_blueprints
+    from app.services.audit import register_audit_handlers
 
     migrate.init_app(app, db)
     register_blueprints(app)
+    register_audit_handlers(app)
 
     @app.get("/")
     def index():

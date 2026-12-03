@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+{% if plans %}
+  <ul>
+    {% for plan in plans %}
+      <li><a href="{{ url_for('plans.detail', plan_id=plan.id) }}">План от {{ plan.start_date.strftime("%d.%m.%Y") }}</a> · {{ status_labels[plan.status] }}</li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p>Планов пока нет.</p>
+{% endif %}
+{% endblock %}

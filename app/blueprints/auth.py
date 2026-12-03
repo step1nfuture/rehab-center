@@ -1,3 +1,116 @@
-from flask import Blueprint
+from datetime import date
+
+from flask import Blueprint, redirect, render_template, request, session, url_for
+from flask_login import current_user, login_required, login_user, logout_user
+from flask_wtf import FlaskForm
+from wtforms import DateField, PasswordField, StringField
+from wtforms.validators import DataRequired, EqualTo, Length, Regexp, ValidationError
+
+from app import db
+from app.services.audit import record_event
+from app.services.auth import SESSION_TOKEN, authenticate, register_patient, revoke_session
 
 bp = Blueprint("auth", __name__, url_prefix="/auth")
+
+
+def _clean(value):
+    return value.strip() if value is not None else None
+
+
+def _username(value):
+    return value.strip().lower() if value is not None else None
+
+
+def _bcrypt_length(form, field):
+    if len(field.data.encode("utf-8")) > 72:
+        raise ValidationError("Пароль должен занимать не более 72 байт в UTF-8.")
+
+
+def _password_complexity(form, field):
+    password = field.data
+    if not all(any(check(char) for char in password) for check in (
+        str.islower, str.isupper, str.isdigit, lambda char: not char.isalnum() and not char.isspace(),
+    )):
+        raise ValidationError("Добавьте строчную и прописную буквы, цифру и специальный символ.")
+
+
+class LoginForm(FlaskForm):
+    username = StringField("Логин", filters=[_username], validators=[
+        DataRequired(message="Введите логин."),
+        Regexp(r"\A[a-z0-9_.-]{3,100}\Z", message="Используйте 3–100 латинских букв, цифр или знаков . _ -."),
+    ])
+    password = PasswordField("Пароль", validators=[
+        DataRequired(message="Введите пароль."), _bcrypt_length,
+    ])
+
+
+class RegistrationForm(LoginForm):
+    full_name = StringField("ФИО", filters=[_clean], validators=[
+        DataRequired(message="Введите ФИО."),
+        Length(max=255, message="Максимум 255 символов."),
+    ])
+    birth_date = DateField("Дата рождения", validators=[DataRequired(message="Введите дату рождения.")])
+    password = PasswordField("Пароль", validators=[
+        DataRequired(message="Введите пароль."),
+        Length(min=12, message="Введите не менее 12 символов."), _bcrypt_length, _password_complexity,
+    ])
+    password_repeat = PasswordField("Повторите пароль", validators=[
+        DataRequired(message="Повторите пароль."),
+        EqualTo("password", message="Пароли должны совпадать."),
+    ])
+
+    def validate_birth_date(self, field):
+        if field.data > date.today():
+            raise ValidationError("Дата рождения не может быть в будущем.")
+
+
+@bp.route("/register", methods=["GET", "POST"])
+def register():
+    if current_user.is_authenticated:
+        return redirect(url_for("auth.account"))
+    form = RegistrationForm()
+    if form.validate_on_submit():
+        if register_patient(form.username.data, form.password.data, form.full_name.data, form.birth_date.data):
+            return redirect(url_for("auth.login", registered=1))
+        form.username.errors.append("Этот логин уже занят.")
+    return render_template("auth/register.html", form=form)
+
+
+@bp.route("/login", methods=["GET", "POST"])
+def login():
+    if current_user.is_authenticated:
+        return redirect(url_for("auth.account"))
+    form = LoginForm()
+    error = None
+    status = 200
+    if form.validate_on_submit():
+        user, token, limited = authenticate(form.username.data, form.password.data, request.remote_addr)
+        if user is not None:
+            session.clear()
+            login_user(user)
+            session[SESSION_TOKEN] = token
+            return redirect(url_for("auth.account"))
+        if limited:
+            error = "Слишком много попыток входа. Повторите позже."
+            status = 429
+        else:
+            error = "Неверный логин или пароль."
+    elif request.method == "POST":
+        record_event("auth.login", target_type="user", succeeded=False)
+        db.session.commit()
+    return render_template("auth/login.html", form=form, error=error), status
+
+
+@bp.get("/account")
+@login_required
+def account():
+    return render_template("auth/account.html")
+
+
+@bp.post("/logout")
+@login_required
+def logout():
+    revoke_session(current_user.id)
+    logout_user()
+    session.clear()
+    return redirect(url_for("index"))

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "auth/_fields.html" import render_field %}
+{% block title %}Регистрация пациента{% endblock %}
+{% block content %}
+<h1>Регистрация пациента</h1>
+<form method="post">
+  {{ form.hidden_tag() }}
+  {{ render_field(form.full_name, "name") }}
+  {{ render_field(form.birth_date, "bday") }}
+  {{ render_field(form.username, "username") }}
+  {{ render_field(form.password, "new-password") }}
+  {{ render_field(form.password_repeat, "new-password") }}
+  <button type="submit">Зарегистрироваться</button>
+</form>
+{% endblock %}

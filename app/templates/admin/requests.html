@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Заявки пациентов{% endblock %}
+{% block content %}
+<h1>Заявки пациентов</h1>
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <p role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
+{% endfor %}
+{% if applications %}
+  <table>
+    <thead>
+      <tr><th>Пациент</th><th>Дата подачи</th><th>Статус</th><th>Реабилитолог</th></tr>
+    </thead>
+    <tbody>
+      {% for application in applications %}
+        <tr>
+          <td>{{ application.patient.full_name }}</td>
+          <td>{{ application.created_at.strftime("%d.%m.%Y") }}</td>
+          <td>{{ status_labels[application.status] }}</td>
+          <td>
+            {% if application.therapist %}
+              {{ application.therapist.username }}
+            {% elif application.status == "submitted" and form.therapist_id.choices %}
+              <form method="post" action="{{ url_for('admin.assign_request', request_id=application.id) }}">
+                {{ form.csrf_token(id="csrf-token-" ~ application.id) }}
+                {{ form.therapist_id(id="therapist-" ~ application.id, aria_label="Реабилитолог") }}
+                <button type="submit">Назначить</button>
+              </form>
+            {% elif application.status == "submitted" %}
+              Нет активных реабилитологов.
+            {% else %}
+              —
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p>Заявок пока нет.</p>
+{% endif %}
+{% endblock %}

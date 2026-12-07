@@ -1,23 +1,15 @@
 from flask import Blueprint, abort, flash, redirect, render_template, url_for
 from flask_login import current_user, login_required
 from flask_wtf import FlaskForm
-from sqlalchemy import select
 from wtforms import TextAreaField
 from wtforms.validators import DataRequired, Length
 
 from app import db
 from app.models import RehabRequest
 from app.services.audit import record_event
+from app.services.rehab_requests import REQUEST_STATUS_LABELS, request_list
 
 bp = Blueprint("patients", __name__, url_prefix="/patients")
-
-STATUS_LABELS = {
-    "submitted": "Подана",
-    "assigned": "Назначен реабилитолог",
-    "completed": "Завершена",
-    "declined": "Отклонена",
-}
-
 
 def _strip(value):
     return value.strip() if value is not None else None
@@ -49,10 +41,8 @@ def requests():
         return redirect(url_for("patients.requests"))
 
     applications = db.session.scalars(
-        select(RehabRequest)
-        .where(RehabRequest.patient_id == patient_id)
-        .order_by(RehabRequest.created_at.desc(), RehabRequest.id.desc())
+        request_list().where(RehabRequest.patient_id == patient_id)
     ).all()
     return render_template(
-        "patients/requests.html", form=form, applications=applications, status_labels=STATUS_LABELS,
+        "patients/requests.html", form=form, applications=applications, status_labels=REQUEST_STATUS_LABELS,
     )

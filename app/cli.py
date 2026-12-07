@@ -1,0 +1,44 @@
+import click
+from flask.cli import with_appcontext
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
+from app import bcrypt, db
+from app.models import User
+from app.services.audit import record_event
+from app.services.auth import get_or_create_role
+from app.services.credentials import USERNAME_PATTERN, password_complexity_error
+
+
+@click.command("create-staff")
+@click.argument("role", type=click.Choice(("admin", "therapist")))
+@click.argument("username")
+@with_appcontext
+def create_staff(role, username):
+    """Create an admin or therapist account using a hidden password prompt."""
+    username = username.strip().lower()
+    if not USERNAME_PATTERN.fullmatch(username):
+        raise click.ClickException("Используйте 3–100 латинских букв, цифр или знаков . _ -.")
+    query = select(User.id).where(User.username == username)
+    if db.session.scalar(query) is not None:
+        raise click.ClickException("Этот логин уже занят.")
+    password = click.prompt("Пароль", hide_input=True, confirmation_prompt="Повторите пароль")
+    if len(password) < 12 or len(password.encode("utf-8")) > 72:
+        raise click.ClickException("Пароль должен содержать не менее 12 символов и занимать до 72 байт UTF-8.")
+    error = password_complexity_error(password)
+    if error:
+        raise click.ClickException(error)
+
+    user = User(username=username, password_hash=bcrypt.generate_password_hash(password).decode("ascii"),
+                role=get_or_create_role(role))
+    db.session.add(user)
+    try:
+        db.session.flush()
+        record_event("staff.created", target_type="user", target_id=user.id)
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        if db.session.scalar(query) is None:
+            raise
+        raise click.ClickException("Этот логин уже занят.")
+    click.echo(f"Создана учётная запись {username}.")

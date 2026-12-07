@@ -9,6 +9,7 @@ from wtforms.validators import DataRequired, EqualTo, Length, Regexp, Validation
 from app import db
 from app.services.audit import record_event
 from app.services.auth import SESSION_TOKEN, authenticate, register_patient, revoke_session
+from app.services.credentials import USERNAME_PATTERN, password_complexity_error
 
 bp = Blueprint("auth", __name__, url_prefix="/auth")
 
@@ -27,17 +28,15 @@ def _bcrypt_length(form, field):
 
 
 def _password_complexity(form, field):
-    password = field.data
-    if not all(any(check(char) for char in password) for check in (
-        str.islower, str.isupper, str.isdigit, lambda char: not char.isalnum() and not char.isspace(),
-    )):
-        raise ValidationError("Добавьте строчную и прописную буквы, цифру и специальный символ.")
+    error = password_complexity_error(field.data)
+    if error:
+        raise ValidationError(error)
 
 
 class LoginForm(FlaskForm):
     username = StringField("Логин", filters=[_username], validators=[
         DataRequired(message="Введите логин."),
-        Regexp(r"\A[a-z0-9_.-]{3,100}\Z", message="Используйте 3–100 латинских букв, цифр или знаков . _ -."),
+        Regexp(USERNAME_PATTERN, message="Используйте 3–100 латинских букв, цифр или знаков . _ -."),
     ])
     password = PasswordField("Пароль", validators=[
         DataRequired(message="Введите пароль."), _bcrypt_length,

@@ -8,6 +8,11 @@
   <p><a href="{{ url_for('plans.my_plans') }}">Мои планы восстановления</a></p>
 {% elif current_user.role.name in ("therapist", "admin") %}
   <p><a href="{{ url_for('plans.workspace') }}">Раздел сотрудников</a></p>
+  {% if current_user.role.name == "admin" %}
+    <p><a href="{{ url_for('admin.requests') }}">Заявки пациентов</a></p>
+  {% else %}
+    <p><a href="{{ url_for('plans.assigned_requests') }}">Назначенные мне заявки</a></p>
+  {% endif %}
 {% endif %}
 <form method="post" action="{{ url_for('auth.logout') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

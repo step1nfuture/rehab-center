@@ -1,11 +1,13 @@
 from flask import Blueprint, abort, render_template
 from flask_login import current_user, login_required
 from sqlalchemy import false, select
+from sqlalchemy.orm import joinedload
 
 from app import db
-from app.models import RehabPlan
+from app.models import RehabPlan, RehabRequest
 from app.services.access import role_required
 from app.services.audit import record_denial
+from app.services.rehab_requests import REQUEST_STATUS_LABELS, request_list
 
 bp = Blueprint("plans", __name__, url_prefix="/plans")
 
@@ -44,6 +46,18 @@ def workspace():
     if current_user.role.name == "admin":
         return render_template("plans/workspace.html")
     return _plan_list("Назначенные планы восстановления")
+
+
+@bp.get("/requests")
+@role_required("therapist")
+def assigned_requests():
+    applications = db.session.scalars(
+        request_list().where(RehabRequest.therapist_id == current_user.id)
+        .options(joinedload(RehabRequest.patient))
+    ).all()
+    return render_template(
+        "plans/requests.html", applications=applications, status_labels=REQUEST_STATUS_LABELS,
+    )
 
 
 @bp.get("/<int(min=1,max=2147483647):plan_id>")

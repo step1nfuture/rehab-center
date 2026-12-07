@@ -22,14 +22,14 @@ def _find_user(username):
     return db.session.scalar(select(User).where(User.username == username))
 
 
-def _patient_role():
-    query = select(Role).where(Role.name == "patient")
+def get_or_create_role(name):
+    query = select(Role).where(Role.name == name)
     role = db.session.scalar(query)
     if role is not None:
         return role
     try:
         with db.session.begin_nested():
-            role = Role(name="patient")
+            role = Role(name=name)
             db.session.add(role)
             db.session.flush()
     except IntegrityError:
@@ -45,7 +45,7 @@ def register_patient(username, password, full_name, birth_date):
     user = User(
         username=username,
         password_hash=bcrypt.generate_password_hash(password).decode("ascii"),
-        role=_patient_role(),
+        role=get_or_create_role("patient"),
     )
     db.session.add(Patient(user=user, full_name=full_name, birth_date=birth_date))
     try:

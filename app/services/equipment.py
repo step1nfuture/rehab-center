@@ -1,0 +1,119 @@
+from datetime import time, timedelta, timezone
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
+from app import db
+from app.models import Equipment, EquipmentBooking, Patient, PlanItem, RehabPlan, RehabRequest
+from app.services.audit import record_event
+from app.services.rehab_plans import OPEN_PLAN_STATUSES, patient_plan_scope
+
+
+EQUIPMENT_STATES = {
+    "available": "Доступен",
+    "maintenance": "На обслуживании",
+    "out_of_service": "Неисправен",
+}
+BOOKING_TIMEZONE = timezone(timedelta(hours=3))
+
+
+class BookingUnavailable(Exception):
+    pass
+
+
+class BookingConflict(Exception):
+    pass
+
+
+class BookingDateMismatch(Exception):
+    pass
+
+
+def eligible_items(equipment_id, user):
+    query = select(PlanItem.id, PlanItem.title, PlanItem.scheduled_date, RehabPlan.patient_id, Patient.full_name).join(
+        PlanItem.plan,
+    ).join(RehabPlan.patient).where(
+        PlanItem.equipment_id == equipment_id, PlanItem.status == "scheduled",
+        RehabPlan.status.in_(OPEN_PLAN_STATUSES),
+    )
+    if user.role.name == "patient":
+        return query.where(patient_plan_scope(user.id))
+    return query.join(RehabPlan.rehab_request).where(
+        RehabPlan.rehabilitologist_id == user.id, RehabRequest.assigned_therapist_id == user.id,
+        RehabPlan.patient_id == RehabRequest.patient_id,
+    )
+
+
+def _constraint(error):
+    return getattr(getattr(error.orig, "diag", None), "constraint_name", None)
+
+
+def save_equipment(equipment, actor_id, **values):
+    creating = equipment is None
+    if creating:
+        equipment = Equipment()
+        db.session.add(equipment)
+    previous_condition = equipment.condition
+    for field, value in values.items():
+        setattr(equipment, field, value)
+    try:
+        db.session.flush()
+        equipment_id = equipment.id
+        record_event("equipment.created" if creating else "equipment.updated", actor_id=actor_id,
+                     target_type="equipment", target_id=equipment_id)
+        if not creating and previous_condition != equipment.condition:
+            record_event("equipment.condition_changed", actor_id=actor_id,
+                         target_type="equipment", target_id=equipment_id)
+        db.session.commit()
+    except IntegrityError as error:
+        db.session.rollback()
+        if (_constraint(error) == "uq_equipment_inventory_number"
+                or "UNIQUE constraint failed: equipment.inventory_number" in str(error.orig)):
+            return None
+        raise
+    return equipment_id
+
+
+def create_booking(equipment_id, item_id, user, starts_at, ends_at):
+    assignment = db.session.execute(eligible_items(equipment_id, user).where(PlanItem.id == item_id)
+                                    .with_for_update(of=(RehabPlan, PlanItem))).one_or_none()
+    if assignment is None:
+        raise BookingUnavailable("Назначение больше недоступно для бронирования.")
+    equipment = db.session.scalar(select(Equipment).where(Equipment.id == equipment_id).with_for_update())
+    if equipment is None or equipment.condition != "available":
+        raise BookingUnavailable("Тренажёр сейчас недоступен для бронирования.")
+
+    next_midnight = ends_at.time() == time.min and ends_at.date() - assignment.scheduled_date == timedelta(days=1)
+    if starts_at.date() != assignment.scheduled_date or (ends_at.date() != starts_at.date() and not next_midnight):
+        raise BookingDateMismatch("Интервал должен попадать на дату назначения.")
+    booking = EquipmentBooking(
+        equipment_id=equipment_id, patient_id=assignment.patient_id, booked_by_id=user.id,
+        starts_at=starts_at.replace(tzinfo=BOOKING_TIMEZONE), ends_at=ends_at.replace(tzinfo=BOOKING_TIMEZONE),
+    )
+    db.session.add(booking)
+    try:
+        db.session.flush()
+        record_event("equipment_booking.created", actor_id=user.id,
+                     target_type="equipment_booking", target_id=booking.id)
+        db.session.commit()
+    except IntegrityError as error:
+        db.session.rollback()
+        if _constraint(error) == "ex_equipment_bookings_overlap":
+            raise BookingConflict("Тренажёр уже забронирован на это время. Выберите другой интервал.") from error
+        raise
+
+
+def own_bookings(user_id):
+    return select(EquipmentBooking).where(EquipmentBooking.booked_by_id == user_id)
+
+
+def cancel_booking(booking, user_id):
+    record_event("equipment_booking.cancelled", actor_id=user_id,
+                 target_type="equipment_booking", target_id=booking.id)
+    db.session.delete(booking)
+    db.session.commit()
+
+
+def display_booking_time(value):
+    local = value.astimezone(BOOKING_TIMEZONE) if value.tzinfo else value
+    return local.strftime("%d.%m.%Y %H:%M")

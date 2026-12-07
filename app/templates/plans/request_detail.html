@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Заявка на реабилитацию{% endblock %}
+{% block content %}
+<h1>Заявка на реабилитацию</h1>
+<dl>
+  <dt>Пациент</dt>
+  <dd>{{ application.patient.full_name }}</dd>
+  <dt>Статус</dt>
+  <dd>{{ status_labels[application.status] }}</dd>
+  <dt>Причина обращения</dt>
+  <dd>{{ application.reason }}</dd>
+</dl>
+<p><a href="{{ url_for('plans.workspace') }}">Вернуться в рабочую область</a></p>
+{% endblock %}

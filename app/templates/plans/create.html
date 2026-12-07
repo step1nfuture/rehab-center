@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "auth/_fields.html" import render_field %}
+{% block title %}{{ "Изменение плана восстановления" if plan else "Создание плана восстановления" }}{% endblock %}
+{% block content %}
+<h1>{{ "Изменение плана восстановления" if plan else "Создание плана восстановления" }}</h1>
+<form method="post">
+  {{ form.hidden_tag() }}
+  {{ render_field(form.start_date, "off") }}
+  {{ render_field(form.end_date, "off") }}
+  {{ render_field(form.goal, "off") }}
+  <button type="submit">{{ "Сохранить изменения" if plan else "Сохранить черновик" }}</button>
+</form>
+{% if plan %}
+  <p><a href="{{ url_for('plans.detail', plan_id=plan.id) }}">Вернуться к плану</a></p>
+{% else %}
+  <p><a href="{{ url_for('plans.assigned_requests') }}">Вернуться к заявкам</a></p>
+{% endif %}
+{% endblock %}

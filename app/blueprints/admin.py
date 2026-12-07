@@ -1,15 +1,19 @@
-from flask import Blueprint, abort, flash, redirect, render_template, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 from flask_wtf import FlaskForm
 from sqlalchemy import update
 from sqlalchemy.orm import defer, joinedload
-from wtforms import SelectField
-from wtforms.validators import InputRequired
+from wtforms import DateField, SelectField
+from wtforms.validators import InputRequired, Optional, ValidationError
 
 from app import db
-from app.models import RehabRequest, User
+from app.models import Patient, RehabRequest, User
 from app.services.access import role_required
-from app.services.audit import record_event
+from app.services.accounts import (
+    ROLE_LABELS, AccountChangeError, AdministratorRequired, accounts, change_active_status,
+    change_role, lock_account_for_admin,
+)
+from app.services.audit import audit_actions, audit_entries, display_audit_time, record_denial, record_event
 from app.services.rehab_requests import REQUEST_STATUS_LABELS, active_therapists, request_list
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -17,6 +21,107 @@ bp = Blueprint("admin", __name__, url_prefix="/admin")
 
 class AssignmentForm(FlaskForm):
     therapist_id = SelectField("Реабилитолог", coerce=int, validators=[InputRequired()])
+
+
+class AccountStatusForm(FlaskForm):
+    pass
+
+
+class AccountRoleForm(FlaskForm):
+    role = SelectField("Роль", validators=[InputRequired()])
+
+    def __init__(self):
+        super().__init__()
+        self.role.choices = list(ROLE_LABELS.items())
+
+
+class AuditFilterForm(FlaskForm):
+    action = SelectField("Тип события", default="")
+    date_from = DateField("Дата с", validators=[Optional()])
+    date_to = DateField("Дата по", validators=[Optional()])
+
+    def validate_date_to(self, field):
+        if self.date_from.data and field.data and field.data < self.date_from.data:
+            raise ValidationError("Дата окончания должна быть не раньше даты начала.")
+
+
+@bp.get("/")
+@role_required("admin")
+def dashboard():
+    return render_template("admin/dashboard.html")
+
+
+@bp.get("/users")
+@role_required("admin")
+def users():
+    return render_template("admin/users.html", accounts=db.session.execute(accounts()).all(),
+                           form=AccountStatusForm(), role_labels=ROLE_LABELS)
+
+
+def _lock_account_or_404(user_id, actor_id):
+    try:
+        user = lock_account_for_admin(user_id, actor_id)
+    except AdministratorRequired:
+        abort(403)
+    if user is None:
+        record_denial("user", user_id)
+        abort(404)
+    return user
+
+
+@bp.post("/users/<int(min=1,max=2147483647):user_id>/block", defaults={"active": False})
+@bp.post("/users/<int(min=1,max=2147483647):user_id>/unblock", defaults={"active": True})
+@role_required("admin")
+def set_status(user_id, active):
+    if not AccountStatusForm().validate_on_submit():
+        abort(400)
+    actor_id = current_user.id
+    user = _lock_account_or_404(user_id, actor_id)
+    try:
+        changed = change_active_status(user, actor_id, active)
+    except AccountChangeError as error:
+        record_denial("user", user_id)
+        abort(409, description=str(error))
+    if changed:
+        flash("Учётная запись разблокирована." if active else "Учётная запись заблокирована.", "success")
+    return redirect(url_for("admin.users"), code=303)
+
+
+@bp.post("/users/<int(min=1,max=2147483647):user_id>/role")
+@role_required("admin")
+def set_role(user_id):
+    form = AccountRoleForm()
+    if not form.validate_on_submit():
+        record_denial("user", user_id)
+        abort(400, description="Выберите роль из списка.")
+    actor_id = current_user.id
+    user = _lock_account_or_404(user_id, actor_id)
+    try:
+        changed = change_role(user, actor_id, form.role.data)
+    except AccountChangeError as error:
+        record_denial("user", user_id)
+        abort(409, description=str(error))
+    if changed and user_id == actor_id:
+        return redirect(url_for("auth.login"), code=303)
+    if changed:
+        flash("Роль обновлена. Активные сессии пользователя отозваны.", "success")
+    return redirect(url_for("admin.users"), code=303)
+
+
+@bp.get("/audit")
+@role_required("admin")
+def audit_log():
+    form = AuditFilterForm(request.args, meta={"csrf": False})
+    form.action.choices = [("", "Все события")] + [(value, value) for value in db.session.scalars(audit_actions())]
+    page, filters = None, {}
+    if form.validate():
+        filters = {
+            name: request.args.get(name) for name in ("action", "date_from", "date_to") if request.args.get(name)
+        }
+        query = audit_entries(action=form.action.data, date_from=form.date_from.data, date_to=form.date_to.data)
+        page = db.paginate(query, page=request.args.get("page", 1, type=int), per_page=20, error_out=False)
+    return render_template("admin/audit.html", form=form, page=page, filters=filters,
+                           display_time=display_audit_time)
 
 
 def _assignment_form():
@@ -31,8 +136,8 @@ def _assignment_form():
 def requests():
     applications = db.session.scalars(request_list().options(
         defer(RehabRequest.reason, raiseload=True),
-        joinedload(RehabRequest.patient),
-        joinedload(RehabRequest.therapist),
+        joinedload(RehabRequest.patient).load_only(Patient.full_name, raiseload=True),
+        joinedload(RehabRequest.therapist).load_only(User.username, raiseload=True),
     )).all()
     return render_template(
         "admin/requests.html", form=_assignment_form(), applications=applications,
@@ -60,8 +165,8 @@ def assign_request(request_id):
     updated = db.session.scalar(
         update(RehabRequest)
         .where(RehabRequest.id == request_id, RehabRequest.status == "submitted",
-               RehabRequest.therapist_id.is_(None))
-        .values(status="assigned", therapist_id=therapist.id)
+               RehabRequest.assigned_therapist_id.is_(None))
+        .values(status="assigned", assigned_therapist_id=therapist.id)
         .returning(RehabRequest.id)
     )
     if updated is None:

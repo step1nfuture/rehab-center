@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "auth/_fields.html" import render_field %}
+{% block title %}Запись показателей{% endblock %}
+{% block content %}
+<h1>Запись показателей</h1>
+<form method="post">
+  {{ form.hidden_tag() }}
+  <p>Укажите названия и числовые значения, например <code>{"Повторения": 12, "Длительность, мин": 20}</code>.</p>
+  {{ render_field(form.metrics, "off") }}
+  {{ render_field(form.comment, "off") }}
+  <button type="submit">Сохранить показатели</button>
+</form>
+<p><a href="{{ url_for('plans.detail', plan_id=plan_id) }}">Вернуться к плану</a></p>
+{% endblock %}

@@ -38,13 +38,15 @@ def create_app(test_config=None):
     login_manager.init_app(app)
     from app import models
     from app.blueprints import register_blueprints
-    from app.cli import create_staff
+    from app.cli import create_admin, create_staff, create_therapist
     from app.services.audit import register_audit_handlers
 
     migrate.init_app(app, db)
     register_blueprints(app)
     register_audit_handlers(app)
     app.cli.add_command(create_staff)
+    app.cli.add_command(create_admin)
+    app.cli.add_command(create_therapist)
 
     @app.get("/")
     def index():

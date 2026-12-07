@@ -18,8 +18,11 @@ USERNAME_LIMIT = 5
 IP_LIMIT = 20
 
 
-def _find_user(username):
-    return db.session.scalar(select(User).where(User.username == username))
+def _find_user(username, *, lock=False):
+    query = select(User).where(User.username == username)
+    if lock:
+        query = query.with_for_update()
+    return db.session.scalar(query)
 
 
 def get_or_create_role(name):
@@ -86,7 +89,7 @@ def authenticate(username, password, ip_address):
     _lock_attempt_buckets(username, ip_address)
     now = datetime.now(timezone.utc)
     since = now - LOGIN_WINDOW
-    user = _find_user(username)
+    user = _find_user(username, lock=True)
     limited = _failure_count(since, LoginAttempt.username == username) >= USERNAME_LIMIT
     if ip_address and not limited:
         limited = _failure_count(since, LoginAttempt.ip_address == ip_address) >= IP_LIMIT

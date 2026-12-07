@@ -2,6 +2,13 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <h1>{{ title }}</h1>
+{% if applications is not none %}
+  <section>
+    <h2>Назначенные мне заявки</h2>
+    {% include "plans/_assigned_requests.html" %}
+  </section>
+  <h2>Планы восстановления</h2>
+{% endif %}
 {% if plans %}
   <ul>
     {% for plan in plans %}

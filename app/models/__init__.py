@@ -106,21 +106,22 @@ class RehabRequest(db.Model):
     __tablename__ = "rehab_requests"
     __table_args__ = (
         sa.CheckConstraint(
-            "status IN ('submitted', 'assigned', 'completed', 'declined')", name="valid_status"
+            "status IN ('submitted', 'assigned', 'in_progress', 'completed', 'declined')", name="valid_status"
         ),
         sa.Index("ix_rehab_requests_patient_created", "patient_id", "created_at"),
-        sa.Index("ix_rehab_requests_therapist_created", "therapist_id", "created_at"),
+        sa.Index("ix_rehab_requests_assigned_therapist_created", "assigned_therapist_id", "created_at"),
     )
 
     id = sa.Column(sa.Integer, primary_key=True)
     patient_id = sa.Column(sa.ForeignKey("patients.id"), nullable=False)
-    therapist_id = sa.Column(sa.ForeignKey("users.id"))
+    assigned_therapist_id = sa.Column(sa.ForeignKey("users.id"))
     reason = sa.Column(EncryptedString(), nullable=False)
     status = sa.Column(sa.String(16), nullable=False, server_default="submitted")
     created_at = sa.Column(sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now())
 
     patient = db.relationship("Patient", back_populates="rehabilitation_requests")
     therapist = db.relationship("User", back_populates="assigned_requests")
+    plan = db.relationship("RehabPlan", back_populates="rehab_request", uselist=False)
 
 
 class RehabPlan(db.Model):
@@ -135,6 +136,7 @@ class RehabPlan(db.Model):
     )
 
     id = sa.Column(sa.Integer, primary_key=True)
+    request_id = sa.Column(sa.ForeignKey("rehab_requests.id"), unique=True)
     patient_id = sa.Column(sa.ForeignKey("patients.id"), nullable=False)
     rehabilitologist_id = sa.Column(sa.ForeignKey("users.id"), nullable=False)
     start_date = sa.Column(sa.Date, nullable=False)
@@ -143,6 +145,7 @@ class RehabPlan(db.Model):
     status = sa.Column(sa.String(16), nullable=False, server_default="draft")
 
     patient = db.relationship("Patient", back_populates="plans")
+    rehab_request = db.relationship("RehabRequest", back_populates="plan")
     rehabilitologist = db.relationship("User", back_populates="authored_plans")
     items = db.relationship("PlanItem", back_populates="plan")
     progress_records = db.relationship("ProgressRecord", back_populates="plan")
@@ -176,7 +179,7 @@ class Equipment(db.Model):
     __tablename__ = "equipment"
     __table_args__ = (
         sa.CheckConstraint(
-            "condition IN ('operational', 'maintenance', 'out_of_service')", name="valid_condition"
+            "condition IN ('available', 'maintenance', 'out_of_service')", name="valid_condition"
         ),
         sa.Index("ix_equipment_type_condition", "equipment_type", "condition"),
     )
@@ -185,7 +188,7 @@ class Equipment(db.Model):
     name = sa.Column(sa.String(255), nullable=False)
     equipment_type = sa.Column(sa.String(100), nullable=False)
     inventory_number = sa.Column(sa.String(64), nullable=False, unique=True)
-    condition = sa.Column(sa.String(16), nullable=False, server_default="operational")
+    condition = sa.Column(sa.String(16), nullable=False, server_default="available")
     maintenance_date = sa.Column(sa.Date)
 
     plan_items = db.relationship("PlanItem", back_populates="equipment")
@@ -198,6 +201,7 @@ class EquipmentBooking(db.Model):
     id = sa.Column(sa.Integer, primary_key=True)
     equipment_id = sa.Column(sa.ForeignKey("equipment.id"), nullable=False)
     patient_id = sa.Column(sa.ForeignKey("patients.id"), nullable=False)
+    booked_by_id = sa.Column(sa.ForeignKey("users.id"))
     starts_at = sa.Column(sa.DateTime(timezone=True), nullable=False)
     ends_at = sa.Column(sa.DateTime(timezone=True), nullable=False)
 
@@ -205,6 +209,7 @@ class EquipmentBooking(db.Model):
         sa.CheckConstraint("ends_at > starts_at", name="positive_interval"),
         sa.Index("ix_equipment_bookings_equipment_start", "equipment_id", "starts_at"),
         sa.Index("ix_equipment_bookings_patient_start", "patient_id", "starts_at"),
+        sa.Index("ix_equipment_bookings_booker_start", "booked_by_id", "starts_at"),
         ExcludeConstraint(
             (equipment_id, "="),
             (sa.func.tstzrange(starts_at, ends_at, "[)"), "&&"),
@@ -215,6 +220,7 @@ class EquipmentBooking(db.Model):
 
     equipment = db.relationship("Equipment", back_populates="bookings")
     patient = db.relationship("Patient", back_populates="bookings")
+    booked_by = db.relationship("User")
 
 
 class ProgressRecord(db.Model):

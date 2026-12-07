@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ equipment.name }}{% endblock %}
+{% block content %}
+<h1>{{ equipment.name }}</h1>
+<dl>
+  <dt>Тип</dt>
+  <dd>{{ equipment.equipment_type }}</dd>
+  <dt>Инвентарный номер</dt>
+  <dd>{{ equipment.inventory_number }}</dd>
+  <dt>Состояние</dt>
+  <dd>{{ states[equipment.condition] }}</dd>
+  <dt>Дата ТО</dt>
+  <dd>{{ equipment.maintenance_date.strftime("%d.%m.%Y") if equipment.maintenance_date else "—" }}</dd>
+</dl>
+{% if current_user.role.name == "admin" %}
+  <p><a href="{{ url_for('equipment.edit', equipment_id=equipment.id) }}">Изменить карточку</a></p>
+{% elif current_user.role.name in ("patient", "therapist") and equipment.condition == "available" %}
+  <p><a href="{{ url_for('equipment.book', equipment_id=equipment.id) }}">Забронировать</a></p>
+{% endif %}
+{% endblock %}

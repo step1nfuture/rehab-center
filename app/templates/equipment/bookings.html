@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Мои бронирования{% endblock %}
+{% block content %}
+<h1>Мои бронирования</h1>
+{% for message in get_flashed_messages(category_filter=["success"]) %}
+  <p role="status">{{ message }}</p>
+{% endfor %}
+{% if bookings %}
+  <p>Время указано по Москве (UTC+3).</p>
+  <ul>
+    {% for booking in bookings %}
+      <li>
+        <a href="{{ url_for('equipment.detail', equipment_id=booking.equipment_id) }}">{{ booking.equipment.name }}</a>
+        <span>{{ display_time(booking.starts_at) }} — {{ display_time(booking.ends_at) }}</span>
+        <form method="post" action="{{ url_for('equipment.cancel', booking_id=booking.id) }}">
+          {{ form.csrf_token(id="cancel-booking-csrf-" ~ booking.id) }}
+          <button type="submit">Отменить бронирование</button>
+        </form>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p>У вас пока нет бронирований.</p>
+{% endif %}
+{% endblock %}

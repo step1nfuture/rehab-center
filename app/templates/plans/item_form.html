@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "auth/_fields.html" import render_field %}
+{% block title %}{{ "Изменение назначения" if item_id else "Новое назначение" }}{% endblock %}
+{% block content %}
+<h1>{{ "Изменение назначения" if item_id else "Новое назначение" }}</h1>
+<form method="post">
+  {{ form.hidden_tag() }}
+  {{ render_field(form.title, "off") }}
+  {{ render_field(form.kind, "off") }}
+  {{ render_field(form.scheduled_date, "off") }}
+  {{ render_field(form.duration_minutes, "off") }}
+  {{ render_field(form.equipment_id, "off") }}
+  <button type="submit">Сохранить назначение</button>
+</form>
+<p><a href="{{ url_for('plans.detail', plan_id=plan_id) }}">Вернуться к плану</a></p>
+{% endblock %}

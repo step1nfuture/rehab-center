@@ -2,17 +2,5 @@
 {% block title %}Назначенные мне заявки{% endblock %}
 {% block content %}
 <h1>Назначенные мне заявки</h1>
-{% if applications %}
-  <ul>
-    {% for application in applications %}
-      <li>
-        <strong>{{ application.patient.full_name }}</strong>
-        <span>{{ status_labels[application.status] }}</span>
-        <p>{{ application.reason }}</p>
-      </li>
-    {% endfor %}
-  </ul>
-{% else %}
-  <p>У вас пока нет назначенных заявок.</p>
-{% endif %}
+{% include "plans/_assigned_requests.html" %}
 {% endblock %}

@@ -16,6 +16,26 @@ from app.services.credentials import USERNAME_PATTERN, password_complexity_error
 @with_appcontext
 def create_staff(role, username):
     """Create an admin or therapist account using a hidden password prompt."""
+    _create_staff(role, username)
+
+
+@click.command("create-admin")
+@click.argument("username")
+@with_appcontext
+def create_admin(username):
+    """Create an administrator using a hidden password prompt."""
+    _create_staff("admin", username)
+
+
+@click.command("create-therapist")
+@click.argument("username")
+@with_appcontext
+def create_therapist(username):
+    """Create a therapist using a hidden password prompt."""
+    _create_staff("therapist", username)
+
+
+def _create_staff(role, username):
     username = username.strip().lower()
     if not USERNAME_PATTERN.fullmatch(username):
         raise click.ClickException("Используйте 3–100 латинских букв, цифр или знаков . _ -.")
@@ -36,9 +56,9 @@ def create_staff(role, username):
         db.session.flush()
         record_event("staff.created", target_type="user", target_id=user.id)
         db.session.commit()
-    except IntegrityError:
+    except IntegrityError as error:
         db.session.rollback()
         if db.session.scalar(query) is None:
             raise
-        raise click.ClickException("Этот логин уже занят.")
+        raise click.ClickException("Этот логин уже занят.") from error
     click.echo(f"Создана учётная запись {username}.")

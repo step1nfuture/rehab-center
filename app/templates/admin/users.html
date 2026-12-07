@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Учётные записи{% endblock %}
+{% block content %}
+<h1>Учётные записи</h1>
+<p><a href="{{ url_for('admin.dashboard') }}">Панель администратора</a></p>
+{% for message in get_flashed_messages(category_filter=["success"]) %}
+  <p role="status">{{ message }}</p>
+{% endfor %}
+<table>
+  <thead>
+    <tr><th scope="col">Логин</th><th scope="col">Роль</th><th scope="col">Состояние</th><th scope="col">Действия</th></tr>
+  </thead>
+  <tbody>
+    {% for user, has_patient_profile in accounts %}
+      <tr>
+        <td>{{ user.username }}</td>
+        <td>{{ role_labels.get(user.role.name, user.role.name) }}</td>
+        <td>{{ "Активна" if user.is_active else "Заблокирована" }}</td>
+        <td>
+          <form method="post" action="{{ url_for('admin.set_role', user_id=user.id) }}">
+            {{ form.csrf_token(id="role-csrf-" ~ user.id) }}
+            <label for="role-{{ user.id }}">Новая роль</label>
+            <select id="role-{{ user.id }}" name="role">
+              {% for name, label in role_labels.items() %}
+                {% if name != "patient" or has_patient_profile or name == user.role.name %}
+                  <option value="{{ name }}"{% if name == user.role.name %} selected{% endif %}>{{ label }}</option>
+                {% endif %}
+              {% endfor %}
+            </select>
+            <button type="submit">Сохранить роль</button>
+          </form>
+          {% if user.id != current_user.id %}
+            <form method="post" action="{{ url_for('admin.set_status', user_id=user.id, active=not user.is_active) }}">
+              {{ form.csrf_token(id="status-csrf-" ~ user.id) }}
+              <button type="submit">{{ "Заблокировать" if user.is_active else "Разблокировать" }}</button>
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

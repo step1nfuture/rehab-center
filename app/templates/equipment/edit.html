@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "auth/_fields.html" import render_field %}
+{% block title %}{{ "Изменение тренажёра" if equipment_id else "Новый тренажёр" }}{% endblock %}
+{% block content %}
+<h1>{{ "Изменение тренажёра" if equipment_id else "Новый тренажёр" }}</h1>
+<form method="post">
+  {{ form.hidden_tag() }}
+  {{ render_field(form.name, "off") }}
+  {{ render_field(form.equipment_type, "off") }}
+  {{ render_field(form.inventory_number, "off") }}
+  {{ render_field(form.condition, "off") }}
+  {{ render_field(form.maintenance_date, "off") }}
+  <button type="submit">Сохранить</button>
+</form>
+{% endblock %}

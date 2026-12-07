@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "auth/_fields.html" import render_field %}
+{% block title %}Журнал аудита{% endblock %}
+{% block content %}
+<h1>Журнал аудита</h1>
+<p><a href="{{ url_for('admin.dashboard') }}">Панель администратора</a></p>
+<form method="get">
+  {{ render_field(form.action, "off") }}
+  {{ render_field(form.date_from, "off") }}
+  {{ render_field(form.date_to, "off") }}
+  <button type="submit">Применить фильтры</button>
+</form>
+{% if page is not none %}
+  {% if page.items %}
+    <p>Время указано по Москве (UTC+3).</p>
+    <table>
+      <thead>
+        <tr><th scope="col">Время</th><th scope="col">Событие</th><th scope="col">Пользователь</th><th scope="col">Объект</th><th scope="col">Результат</th></tr>
+      </thead>
+      <tbody>
+        {% for event in page.items %}
+          <tr>
+            <td>{{ display_time(event.occurred_at) }}</td>
+            <td>{{ event.action }}</td>
+            <td>{{ event.actor.username if event.actor else "—" }}</td>
+            <td>{{ event.target_type or "—" }}{% if event.target_id is not none %} #{{ event.target_id }}{% endif %}</td>
+            <td>{{ "Успех" if event.succeeded else "Отказ" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>Событий по заданным фильтрам нет.</p>
+  {% endif %}
+  {% if page.pages > 1 %}
+    <nav aria-label="Страницы журнала">
+      {% if page.has_prev %}
+        <a href="{{ url_for('admin.audit_log', page=page.prev_num, **filters) }}">Предыдущая</a>
+      {% endif %}
+      <span>Страница {{ page.page }} из {{ page.pages }}</span>
+      {% if page.has_next %}
+        <a href="{{ url_for('admin.audit_log', page=page.next_num, **filters) }}">Следующая</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+{% endif %}
+{% endblock %}

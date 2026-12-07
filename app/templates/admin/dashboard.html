@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Панель администратора{% endblock %}
+{% block content %}
+<h1>Панель администратора</h1>
+<ul>
+  <li><a href="{{ url_for('admin.users') }}">Учётные записи</a></li>
+  <li><a href="{{ url_for('admin.audit_log') }}">Журнал аудита</a></li>
+  <li><a href="{{ url_for('admin.requests') }}">Заявки пациентов</a></li>
+  <li><a href="{{ url_for('equipment.catalog') }}">Тренажёры</a></li>
+</ul>
+{% endblock %}

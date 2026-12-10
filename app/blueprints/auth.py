@@ -1,3 +1,4 @@
+import re
 from datetime import date
 
 from flask import Blueprint, redirect, render_template, request, session, url_for
@@ -12,6 +13,9 @@ from app.services.auth import SESSION_TOKEN, authenticate, register_patient, rev
 from app.services.credentials import USERNAME_PATTERN, password_complexity_error
 
 bp = Blueprint("auth", __name__, url_prefix="/auth")
+
+LOGIN_PATTERN = re.compile(r"\A[a-z0-9_.-]{3,100}(?:@seed\.local)?\Z")
+USERNAME_FORMAT_MESSAGE = "Используйте 3–100 латинских букв, цифр или знаков . _ -."
 
 
 def _clean(value):
@@ -36,7 +40,8 @@ def _password_complexity(form, field):
 class LoginForm(FlaskForm):
     username = StringField("Логин", filters=[_username], validators=[
         DataRequired(message="Введите логин."),
-        Regexp(USERNAME_PATTERN, message="Используйте 3–100 латинских букв, цифр или знаков . _ -."),
+        Length(max=100, message="Логин должен содержать не более 100 символов."),
+        Regexp(LOGIN_PATTERN, message=f"{USERNAME_FORMAT_MESSAGE} Демо-логин заканчивается на @seed.local."),
     ])
     password = PasswordField("Пароль", validators=[
         DataRequired(message="Введите пароль."), _bcrypt_length,
@@ -44,6 +49,10 @@ class LoginForm(FlaskForm):
 
 
 class RegistrationForm(LoginForm):
+    username = StringField("Логин", filters=[_username], validators=[
+        DataRequired(message="Введите логин."),
+        Regexp(USERNAME_PATTERN, message=USERNAME_FORMAT_MESSAGE),
+    ])
     full_name = StringField("ФИО", filters=[_clean], validators=[
         DataRequired(message="Введите ФИО."),
         Length(max=255, message="Максимум 255 символов."),

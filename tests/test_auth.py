@@ -3,7 +3,7 @@ import re
 from sqlalchemy import select
 
 from app import bcrypt, create_app, db
-from app.models import AuditLog, LoginAttempt, Session, User
+from app.models import AuditLog, LoginAttempt, Role, Session, User
 
 
 def _csrf(response):
@@ -64,3 +64,29 @@ def test_patient_registration_login_and_logout():
         actions = {(event.action, event.succeeded) for event in db.session.scalars(select(AuditLog))}
         assert {("patient.registered", True), ("auth.login", False), ("auth.login", True),
                 ("access.denied", False), ("auth.logout", True)} <= actions
+
+
+def test_seed_login_works_and_registration_keeps_existing_username_rules():
+    app = create_app({
+        "TESTING": True, "SECRET_KEY": "test-key", "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+        "BCRYPT_LOG_ROUNDS": 4, "SESSION_COOKIE_SECURE": False,
+    })
+    username = "rehab-therapist-01@seed.local"
+    password = "Example-test-password1!"
+    with app.app_context():
+        db.create_all()
+        db.session.add(User(username=username, role=Role(name="therapist"),
+                            password_hash=bcrypt.generate_password_hash(password).decode()))
+        db.session.commit()
+
+    client = app.test_client()
+    registration = client.post("/auth/register", data={
+        "username": "new-patient@seed.local", "password": password, "password_repeat": password,
+        "birth_date": "1990-01-01", "full_name": "Тестовый Пациент",
+        "csrf_token": _csrf(client.get("/auth/register")),
+    })
+    assert "Используйте 3–100 латинских букв" in registration.get_data(as_text=True)
+    assert client.post("/auth/login", data={
+        "username": username, "password": password, "csrf_token": _csrf(client.get("/auth/login")),
+    }).location == "/auth/account"
+    assert client.get("/auth/account").status_code == 200

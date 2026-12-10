@@ -47,7 +47,7 @@ def test_patients_can_submit_and_view_only_their_own_requests():
     assert first.get(url).status_code == 302
     _login(first, "first")
     assert 'href="/patients/requests"' in first.get("/auth/account").get_data(as_text=True)
-    reason = "Причина обращения первого пациента"
+    reason = "Причина обращения первого пациента <script></script>"
     assert first.post(url, data={"reason": reason}).status_code == 400
     token = _csrf(first.get(url))
     for invalid in ("   ", "a" * 2001):
@@ -55,11 +55,15 @@ def test_patients_can_submit_and_view_only_their_own_requests():
     response = first.post(url, data={"reason": reason, "csrf_token": token, "status": "completed"})
     assert response.location == url
     page = first.get(url).get_data(as_text=True)
-    assert reason in page and "Подана" in page
+    assert "Причина обращения первого пациента &lt;script&gt;&lt;/script&gt;" in page
+    assert reason not in page and "Подана" in page
 
     second = app.test_client()
     _login(second, "second")
-    assert reason not in second.get(url).get_data(as_text=True)
+    assert "Причина обращения первого пациента" not in second.get(url).get_data(as_text=True)
+    with app.app_context():
+        request_id = db.session.execute(select(RehabRequest.id)).scalar_one()
+    assert second.get(f"/plans/requests/{request_id}").status_code == 403
 
     staff = app.test_client()
     _login(staff, "staff")

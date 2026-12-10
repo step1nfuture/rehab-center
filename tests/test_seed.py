@@ -126,9 +126,9 @@ def test_seed_encrypts_fields_in_storage(seed_app):
     )
     for model, column_names in models_and_columns:
         rows = db.session.scalars(sa.select(model).order_by(model.id)).all()
-        # Casting bypasses the project's decrypting SQLAlchemy result type.
-        columns = [sa.cast(getattr(model, name), sa.Text) for name in column_names]
-        stored = db.session.execute(sa.select(*columns).order_by(model.id)).all()
+        # SQL identifiers come exclusively from the fixed cases above.
+        columns = ", ".join(column_names)
+        stored = db.session.execute(sa.text(f"SELECT {columns} FROM {model.__tablename__} ORDER BY id")).all()
         for model_row, stored_row in zip(rows, stored, strict=True):
             for name, ciphertext in zip(column_names, stored_row, strict=True):
                 plaintext = getattr(model_row, name)

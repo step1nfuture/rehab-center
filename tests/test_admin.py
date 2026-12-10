@@ -131,3 +131,26 @@ def test_audit_filters_by_event_and_moscow_date_and_preserves_filters_on_next_pa
     assert "Страница 2 из 2" in second and "record #1" in second and "record #21" not in second
     invalid = admin.get("/admin/audit", query_string={**filters, "date_to": "2026-12-07"}).get_data(as_text=True)
     assert "Дата окончания должна быть не раньше" in invalid and "record #21" not in invalid
+
+
+def test_audit_filter_treats_quotes_as_data():
+    app = _app()
+    _create_staff(app, "admin-one", "admin")
+    action = "test.patient's event"
+    with app.app_context():
+        db.session.add_all([
+            AuditLog(action=action, target_type="quoted-event", succeeded=True),
+            AuditLog(action="test.other", target_type="unrelated-event", succeeded=True),
+        ])
+        db.session.commit()
+
+    admin, _ = _login(app, "admin-one")
+    response = admin.get("/admin/audit", query_string={"action": action})
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+    assert "quoted-event" in page and "unrelated-event" not in page
+
+    response = admin.get("/admin/audit", query_string={"action": "test.unknown'"})
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+    assert "quoted-event" not in page and "unrelated-event" not in page

@@ -17,3 +17,17 @@
 | Отзыв сессии | Вернуть прежнюю cookie после выхода | Сервер отклоняет сессию, `revoked_at` заполнен | Редирект на вход и запись отзыва в БД | `test_auth.py::test_patient_registration_login_and_logout` |
 | Отказы в аудите | Запросить чужой план и выполнить POST без CSRF | Записи `access.denied` с `succeeded=False` | События найдены, для плана совпадает ID объекта | `test_access.py::test_plan_visibility_and_staff_role_matrix_are_enforced`, `test_auth.py::test_patient_registration_login_and_logout` |
 | Атрибуты cookie | Войти по HTTPS в тестовом клиенте при включённом `Secure` | `Secure`, `HttpOnly`, `SameSite=Lax` | Все три атрибута присутствуют | `test_access.py::test_login_is_rate_limited_by_username_and_ip_and_recovers` |
+
+
+## Повторная проверка после исправлений
+
+| Проверка | Метод | Ожидаемый результат | Фактический результат | Тест |
+| --- | --- | --- | --- | --- |
+| Демо-аккаунты в production | Войти с демо-паролем и повторно предъявить cookie сессии из режима разработки | Вход и старая сессия отклонены | Оба варианта отклонены, обычный реабилитолог входит | `test_auth.py::test_production_blocks_demo_login_and_existing_session_and_keeps_secure_cookie` |
+| Cookie в production | Попробовать отключить `Secure` через окружение и войти по HTTPS | `Secure`, `HttpOnly` и `SameSite=Lax` присутствуют | Все три атрибута присутствуют | `test_auth.py::test_production_blocks_demo_login_and_existing_session_and_keeps_secure_cookie` |
+| Чтение профиля | Заполнить защищённые поля, после входа убрать ключ из конфигурации и открыть кабинет | ФИО выводится без обращения к зашифрованным полям | Кабинет вернул HTTP 200 и показал ФИО | `test_auth.py::test_patient_registration_login_and_logout` |
+| Диагностика ошибок БД | Вызвать тестовую ошибку БД с синтетическим значением в параметре | HTTP 500 с общим сообщением, журнал без SQL и значений | Журнал содержит класс ошибки, ответ содержит только общее сообщение | `test_app.py::test_database_error_hides_values_in_response_and_log` |
+| Шифрование новых записей | Прямым SQL прочитать цели, названия и показатели, затем расшифровать Fernet | Все три поля содержат шифротекст, расшифровка восстанавливает исходное значение | Подтверждено для трёх новых полей и шести ранее защищённых | `test_seed.py::test_seed_encrypts_fields_in_storage` |
+| Миграция существующих записей | Вставить записи при старой ревизии и применить новую | Содержимое читается через ORM, в таблицах хранится шифротекст | Восстановлены текст, название длиной 255 символов и JSON с кириллицей | `test_seed.py::test_encryption_migration_preserves_existing_rehabilitation_fields` |
+
+В отдельной PostgreSQL 17.12 прежняя версия создала 200 планов, 1 018 назначений и 240 записей прогресса. После перехода с `2a5051c8b3f7` на `f1b3c70b968a` все 1 458 исходных значений совпали с расшифрованными. Откат и повторное обновление также сохранили значения. Пациент открыл обновлённый план, все три CSV DataLens совпали побайтно с выгрузкой до миграции. `flask --app app db check` завершился без расхождений. Полный прогон pytest с тестовой PostgreSQL прошёл, 23 теста.

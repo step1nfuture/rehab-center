@@ -38,7 +38,7 @@ def create_app(test_config=None):
     login_manager.init_app(app)
     from app import models
     from app.blueprints import register_blueprints
-    from app.cli import create_admin, create_staff, create_therapist
+    from app.cli import create_admin, create_staff, create_therapist, export_datalens
     from app.services.audit import register_audit_handlers
 
     migrate.init_app(app, db)
@@ -47,6 +47,7 @@ def create_app(test_config=None):
     app.cli.add_command(create_staff)
     app.cli.add_command(create_admin)
     app.cli.add_command(create_therapist)
+    app.cli.add_command(export_datalens)
 
     @app.get("/")
     def index():

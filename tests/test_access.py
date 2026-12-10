@@ -1,6 +1,7 @@
 from datetime import date, datetime, timedelta, timezone
 import re
 
+from cryptography.fernet import Fernet
 from sqlalchemy import select, update
 
 from app import bcrypt, create_app, db
@@ -13,7 +14,7 @@ PASSWORD = "Example-password1!"
 
 def _app():
     app = create_app({
-        "TESTING": True, "SECRET_KEY": "test-key",
+        "TESTING": True, "SECRET_KEY": "test-key", "FERNET_KEY": Fernet.generate_key().decode(),
         "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:", "BCRYPT_LOG_ROUNDS": 4,
         "SESSION_COOKIE_SECURE": True,
     })

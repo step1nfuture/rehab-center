@@ -5,6 +5,7 @@ from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import MetaData
+from sqlalchemy.exc import SQLAlchemyError
 
 from config import load_config
 
@@ -32,6 +33,12 @@ def create_app(test_config=None):
     if not app.config["SQLALCHEMY_DATABASE_URI"]:
         raise RuntimeError("Укажите DATABASE_URL в .env.")
 
+    if app.config["PRODUCTION"]:
+        app.config["SESSION_COOKIE_SECURE"] = True
+    app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
+        **app.config.get("SQLALCHEMY_ENGINE_OPTIONS", {}), "hide_parameters": True,
+    }
+
     db.init_app(app)
     bcrypt.init_app(app)
     csrf.init_app(app)
@@ -48,6 +55,12 @@ def create_app(test_config=None):
     app.cli.add_command(create_admin)
     app.cli.add_command(create_therapist)
     app.cli.add_command(export_datalens)
+
+    @app.errorhandler(SQLAlchemyError)
+    def database_error(error):
+        db.session.rollback()
+        app.logger.error("Ошибка БД в HTTP-запросе (%s)", type(error).__name__)
+        return "Внутренняя ошибка сервера.", 500
 
     @app.get("/")
     def index():

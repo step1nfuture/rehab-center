@@ -4,10 +4,12 @@ from datetime import date
 from flask import Blueprint, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from flask_wtf import FlaskForm
+from sqlalchemy import select
 from wtforms import DateField, PasswordField, StringField
 from wtforms.validators import DataRequired, EqualTo, Length, Regexp, ValidationError
 
 from app import db
+from app.models import Patient
 from app.services.audit import record_event
 from app.services.auth import SESSION_TOKEN, authenticate, register_patient, revoke_session
 from app.services.credentials import USERNAME_PATTERN, password_complexity_error
@@ -112,7 +114,10 @@ def login():
 @bp.get("/account")
 @login_required
 def account():
-    return render_template("auth/account.html")
+    patient_name = None
+    if current_user.role.name == "patient":
+        patient_name = db.session.scalar(select(Patient.full_name).where(Patient.user_id == current_user.id))
+    return render_template("auth/account.html", patient_name=patient_name)
 
 
 @bp.post("/logout")

@@ -2,13 +2,14 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from secrets import token_urlsafe
 
-from flask import session
+from flask import current_app, session
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app import bcrypt, db, login_manager
 from app.models import LoginAttempt, Patient, Role, Session, User
 from app.services.audit import record_event
+from config import DEMO_ACCOUNT_SUFFIX
 
 
 SESSION_TOKEN = "auth_token"
@@ -85,6 +86,12 @@ def _failure_count(since, identity):
     ))
 
 
+def _login_allowed(user):
+    return user.is_active and not (
+        current_app.config["PRODUCTION"] and user.username.lower().endswith(DEMO_ACCOUNT_SUFFIX)
+    )
+
+
 def authenticate(username, password, ip_address):
     _lock_attempt_buckets(username, ip_address)
     now = datetime.now(timezone.utc)
@@ -100,7 +107,7 @@ def authenticate(username, password, ip_address):
         return None, None, True
 
     accepted = bool(
-        user and user.is_active and bcrypt.check_password_hash(user.password_hash, password)
+        user and _login_allowed(user) and bcrypt.check_password_hash(user.password_hash, password)
     )
     db.session.add(LoginAttempt(
         username=username, user=user, ip_address=ip_address, attempted_at=now, succeeded=accepted,
@@ -133,7 +140,7 @@ def _current_session(user_id):
 @login_manager.user_loader
 def load_user(user_id):
     record = _current_session(int(user_id))
-    if record is not None and record.user.is_active:
+    if record is not None and _login_allowed(record.user):
         return record.user
     return None
 

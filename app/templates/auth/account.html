@@ -2,8 +2,8 @@
 {% block title %}Личный кабинет{% endblock %}
 {% block content %}
 <h1>Личный кабинет</h1>
-<p>{{ current_user.patient.full_name if current_user.role.name == "patient" and current_user.patient else current_user.username }}</p>
-{% if current_user.role.name == "patient" and current_user.patient %}
+<p>{{ patient_name if patient_name is not none else current_user.username }}</p>
+{% if patient_name is not none %}
   <p><a href="{{ url_for('patients.requests') }}">Заявки на реабилитацию</a></p>
   <p><a href="{{ url_for('plans.my_plans') }}">Мои планы восстановления</a></p>
 {% elif current_user.role.name in ("therapist", "admin") %}

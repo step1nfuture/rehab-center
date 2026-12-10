@@ -1,3 +1,4 @@
+import json
 import os
 from collections import Counter
 from datetime import date, timedelta
@@ -6,8 +7,9 @@ from uuid import uuid4
 import pytest
 import sqlalchemy as sa
 from cryptography.fernet import Fernet
-from flask_migrate import upgrade
+from flask_migrate import downgrade, upgrade
 
+import config
 from app import bcrypt, create_app, db
 from app.models import (
     AuditLog, Equipment, EquipmentBooking, Patient, PlanItem, ProgressRecord,
@@ -122,7 +124,9 @@ def test_seed_encrypts_fields_in_storage(seed_app):
     models_and_columns = (
         (Patient, ("phone", "passport", "snils", "diagnosis")),
         (RehabRequest, ("reason",)),
-        (ProgressRecord, ("comment",)),
+        (RehabPlan, ("goal",)),
+        (PlanItem, ("title",)),
+        (ProgressRecord, ("comment", "metrics")),
     )
     for model, column_names in models_and_columns:
         rows = db.session.scalars(sa.select(model).order_by(model.id)).all()
@@ -133,11 +137,49 @@ def test_seed_encrypts_fields_in_storage(seed_app):
             for name, ciphertext in zip(column_names, stored_row, strict=True):
                 plaintext = getattr(model_row, name)
                 assert plaintext and plaintext != ciphertext
-                assert seed_app.decrypt(ciphertext.encode()).decode() == plaintext
+                decoded = seed_app.decrypt(ciphertext.encode()).decode()
+                if name == "metrics":
+                    decoded = json.loads(decoded)
+                assert decoded == plaintext
 
     hashes = db.session.scalars(sa.select(User.password_hash).distinct()).all()
     assert len(hashes) == 1
     assert bcrypt.check_password_hash(hashes[0], seed.DEMO_PASSWORD)
+
+
+def test_encryption_migration_preserves_existing_rehabilitation_fields(seed_app):
+    previous_revision = "2a5051c8b3f7"
+    downgrade(revision=previous_revision)
+    patient = Patient(full_name="Synthetic patient", birth_date=date(1990, 1, 1))
+    therapist = User(username="synthetic-therapist", role=Role(name="therapist"), password_hash="unused")
+    db.session.add_all([patient, therapist])
+    db.session.flush()
+
+    goal = "Восстановить подвижность"
+    title = "Я" * 255
+    metrics = {"угол": 12.5, "сила": 3}
+    db.session.execute(sa.text(
+        "INSERT INTO rehab_plans (id, patient_id, rehabilitologist_id, start_date, goal) "
+        "VALUES (1, :patient, :therapist, :day, :goal)"
+    ).bindparams(sa.bindparam("day", type_=sa.Date())), {
+        "patient": patient.id, "therapist": therapist.id, "day": AS_OF, "goal": goal,
+    })
+    db.session.execute(sa.text(
+        "INSERT INTO plan_items (id, plan_id, kind, title, scheduled_date, duration_minutes) "
+        "VALUES (1, 1, 'exercise', :title, :day, 10)"
+    ).bindparams(sa.bindparam("day", type_=sa.Date())), {"title": title, "day": AS_OF})
+    db.session.execute(sa.text(
+        "INSERT INTO progress_records (id, plan_id, metrics) VALUES (1, 1, :metrics)"
+    ).bindparams(sa.bindparam("metrics", type_=sa.JSON())), {"metrics": metrics})
+    db.session.commit()
+    db.session.remove()
+
+    upgrade()
+    assert db.session.get(RehabPlan, 1).goal == goal
+    assert db.session.get(PlanItem, 1).title == title
+    assert db.session.get(ProgressRecord, 1).metrics == metrics
+    assert db.session.scalar(sa.text("SELECT title FROM plan_items WHERE id = 1")) != title
+    assert "угол" not in db.session.scalar(sa.text("SELECT metrics FROM progress_records WHERE id = 1"))
 
 
 def test_seed_is_idempotent_and_reset_preserves_real_records(seed_app, capsys):
@@ -203,7 +245,7 @@ def test_seed_booking_batch_keeps_nonconflicting_rows_in_postgresql(seed_app):
 
 
 def test_seed_rejects_small_runs_and_production(monkeypatch, tmp_path, capsys):
-    monkeypatch.setattr(seed, "ROOT", tmp_path)
+    monkeypatch.setattr(config, "ENV_FILE", tmp_path / ".env")
     monkeypatch.setenv("APP_ENV", "development")
     (tmp_path / ".env").write_text("APP_ENV=production\n", encoding="utf-8")
     with pytest.raises(SystemExit) as invalid_size:

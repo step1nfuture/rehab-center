@@ -1,5 +1,6 @@
 import re
 
+from cryptography.fernet import Fernet
 from sqlalchemy import select
 
 from app import bcrypt, create_app, db
@@ -16,6 +17,7 @@ def test_patient_registration_login_and_logout():
         "SECRET_KEY": "test-key",
         "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
         "BCRYPT_LOG_ROUNDS": 4,
+        "FERNET_KEY": Fernet.generate_key().decode(),
         "SESSION_COOKIE_SECURE": False,
     })
     with app.app_context():
@@ -44,9 +46,19 @@ def test_patient_registration_login_and_logout():
     bad_login = client.post("/auth/login", data={**login, "password": "wrong"})
     assert "Неверный логин или пароль" in bad_login.get_data(as_text=True)
     assert client.post("/auth/login", data={**login, "password": password}).location == "/auth/account"
+    fernet_key = app.config["FERNET_KEY"]
+    with app.app_context():
+        profile = db.session.execute(select(User)).scalar_one().patient
+        profile.phone = "+79990000000"
+        profile.passport = "synthetic passport"
+        profile.snils = "synthetic snils"
+        profile.diagnosis = "synthetic diagnosis"
+        db.session.commit()
+    app.config["FERNET_KEY"] = None
     account = client.get("/auth/account")
     assert account.status_code == 200
     assert patient["full_name"] in account.get_data(as_text=True)
+    app.config["FERNET_KEY"] = fernet_key
 
     cookie = client.get_cookie("session")
     assert client.post("/auth/logout").status_code == 400
@@ -90,3 +102,45 @@ def test_seed_login_works_and_registration_keeps_existing_username_rules():
         "username": username, "password": password, "csrf_token": _csrf(client.get("/auth/login")),
     }).location == "/auth/account"
     assert client.get("/auth/account").status_code == 200
+
+
+def test_production_blocks_demo_login_and_existing_session_and_keeps_secure_cookie(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
+    app = create_app({
+        "TESTING": True, "SECRET_KEY": "test-key", "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+        "BCRYPT_LOG_ROUNDS": 4,
+    })
+    password = "Example-test-password1!"
+    demo_name = "rehab-therapist-01@seed.local"
+    with app.app_context():
+        db.create_all()
+        role = Role(name="therapist")
+        digest = bcrypt.generate_password_hash(password).decode()
+        db.session.add_all([
+            User(username=demo_name, role=role, password_hash=digest),
+            User(username="real-therapist", role=role, password_hash=digest),
+        ])
+        db.session.commit()
+
+    base_url = "https://localhost"
+
+    def login(client, username):
+        return client.post("/auth/login", base_url=base_url, headers={"Referer": base_url + "/auth/login"},
+                           data={"username": username, "password": password,
+                                 "csrf_token": _csrf(client.get("/auth/login", base_url=base_url))})
+
+    assert app.config["SESSION_COOKIE_SECURE"]
+    demo = app.test_client()
+    denied = login(demo, demo_name)
+    assert "Неверный логин или пароль" in denied.get_data(as_text=True)
+    assert demo.get("/auth/account", base_url=base_url).location == "/auth/login"
+    regular = login(app.test_client(), "real-therapist")
+    assert regular.location == "/auth/account"
+    assert all(flag in regular.headers["Set-Cookie"] for flag in ("Secure", "HttpOnly", "SameSite=Lax"))
+
+    app.config["PRODUCTION"] = False
+    assert login(demo, demo_name).location == "/auth/account"
+    assert demo.get("/auth/account", base_url=base_url).status_code == 200
+    app.config["PRODUCTION"] = True
+    assert demo.get("/auth/account", base_url=base_url).location == "/auth/login"

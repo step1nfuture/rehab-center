@@ -5,7 +5,7 @@ from sqlalchemy.ext.mutable import MutableDict
 
 from app import db
 
-from .types import EncryptedString
+from .types import EncryptedJSON, EncryptedString
 
 
 class Role(db.Model):
@@ -141,7 +141,7 @@ class RehabPlan(db.Model):
     rehabilitologist_id = sa.Column(sa.ForeignKey("users.id"), nullable=False)
     start_date = sa.Column(sa.Date, nullable=False)
     end_date = sa.Column(sa.Date)
-    goal = sa.Column(sa.Text, nullable=False)
+    goal = sa.Column(EncryptedString(), nullable=False)
     status = sa.Column(sa.String(16), nullable=False, server_default="draft")
 
     patient = db.relationship("Patient", back_populates="plans")
@@ -166,7 +166,7 @@ class PlanItem(db.Model):
     plan_id = sa.Column(sa.ForeignKey("rehab_plans.id"), nullable=False)
     equipment_id = sa.Column(sa.ForeignKey("equipment.id"), index=True)
     kind = sa.Column(sa.String(16), nullable=False)
-    title = sa.Column(sa.String(255), nullable=False)
+    title = sa.Column(EncryptedString(), nullable=False)
     scheduled_date = sa.Column(sa.Date, nullable=False)
     duration_minutes = sa.Column(sa.Integer, nullable=False)
     status = sa.Column(sa.String(16), nullable=False, server_default="scheduled")
@@ -230,7 +230,7 @@ class ProgressRecord(db.Model):
     id = sa.Column(sa.Integer, primary_key=True)
     plan_id = sa.Column(sa.ForeignKey("rehab_plans.id"), nullable=False)
     recorded_at = sa.Column(sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now())
-    metrics = sa.Column(MutableDict.as_mutable(sa.JSON()), nullable=False)
+    metrics = sa.Column(MutableDict.as_mutable(EncryptedJSON()), nullable=False)
     comment = sa.Column(EncryptedString())
 
     plan = db.relationship("RehabPlan", back_populates="progress_records")

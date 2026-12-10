@@ -1,2 +1,3 @@
 -r requirements.txt
 pytest
+Faker==40.69.0

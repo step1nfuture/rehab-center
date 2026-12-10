@@ -1,11 +1,12 @@
 from flask import Blueprint, abort, flash, redirect, render_template, url_for
 from flask_login import current_user, login_required
 from flask_wtf import FlaskForm
+from sqlalchemy import select
 from wtforms import TextAreaField
 from wtforms.validators import DataRequired, Length
 
 from app import db
-from app.models import RehabRequest
+from app.models import Patient, RehabRequest
 from app.services.audit import record_event
 from app.services.rehab_requests import REQUEST_STATUS_LABELS, request_list
 
@@ -25,10 +26,11 @@ class RehabRequestForm(FlaskForm):
 @bp.route("/requests", methods=["GET", "POST"])
 @login_required
 def requests():
-    if current_user.role.name != "patient" or current_user.patient is None:
+    if current_user.role.name != "patient":
         abort(403)
-
-    patient_id = current_user.patient.id
+    patient_id = db.session.scalar(select(Patient.id).where(Patient.user_id == current_user.id))
+    if patient_id is None:
+        abort(403)
     form = RehabRequestForm()
     if form.validate_on_submit():
         application = RehabRequest(patient_id=patient_id, reason=form.reason.data)

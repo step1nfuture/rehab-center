@@ -1,7 +1,6 @@
 """Populate a migrated development database with synthetic rehabilitation records."""
 
 import argparse
-import os
 import random
 import sys
 from collections import defaultdict
@@ -10,7 +9,6 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 import sqlalchemy as sa
-from dotenv import dotenv_values
 from faker import Faker
 from sqlalchemy.exc import IntegrityError
 
@@ -24,9 +22,10 @@ from app.models import (
     RehabPlan, RehabRequest, Role, Session, User,
 )
 from app.services.equipment import BOOKING_TIMEZONE
+from config import DEMO_ACCOUNT_SUFFIX, production_enabled
 
 BATCH_SIZE = 500
-DOMAIN = "@seed.local"
+DOMAIN = DEMO_ACCOUNT_SUFFIX
 DEMO_PASSWORD = "RehabDemo-2026!"
 PASSWORD_HASH = "$2b$12$mIjnHz4ysPmIKGo9xVpNaOiSSoebnEjsoF1cAS4Qrms65Rl6o/lf6"
 SEED_LOCK = 0x5245484142534545  # PostgreSQL advisory lock reserved for this script.
@@ -73,17 +72,6 @@ THERAPISTS = tuple(f"rehab-therapist-{number:02}{DOMAIN}" for number in range(1,
 PLAN_STATUSES = ("completed",) * 6 + ("active",) * 3 + ("draft",)
 SLOT_LENGTH = timedelta(minutes=30)
 SLOTS_PER_DAY = 16
-
-
-def production_enabled():
-    settings = dotenv_values(ROOT / ".env")
-    for source in (settings, os.environ):
-        if any((source.get(key) or "").strip().lower() in {"prod", "production"}
-               for key in ("APP_ENV", "FLASK_ENV", "ENVIRONMENT", "PRODUCTION")):
-            return True
-        if (source.get("PRODUCTION") or "").strip().lower() in {"1", "true", "yes", "on"}:
-            return True
-    return False
 
 
 @contextmanager

@@ -4,10 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Центр реабилитации{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
 </head>
 <body>
+  <header>
   <nav aria-label="Основная навигация">
-    <a href="{{ url_for('index') }}">Главная</a>
+    <a href="{{ url_for('index') }}" class="brand" aria-label="Главная — Центр реабилитации"><span aria-hidden="true">+</span> Центр реабилитации</a>
     {% if current_user.is_authenticated %}
       <a href="{{ url_for('auth.account') }}">Личный кабинет</a>
       <a href="{{ url_for('equipment.catalog') }}">Тренажёры</a>
@@ -17,6 +19,7 @@
       <a href="{{ url_for('auth.register') }}">Регистрация</a>
     {% endif %}
   </nav>
-  <main>{% block content %}{% endblock %}</main>
+  </header>
+  <main class="{{ request.endpoint|default('', true)|replace('.', '-') }}">{% block content %}{% endblock %}</main>
 </body>
 </html>

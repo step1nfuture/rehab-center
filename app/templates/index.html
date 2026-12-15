@@ -1,4 +1,13 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Центр реабилитации</h1>
+<section class="welcome">
+  <h1>Центр<br>реабилитации</h1>
+  <p>Подавайте заявки, следите за планом восстановления и бронируйте тренажёры в личном кабинете.</p>
+  {% if current_user.is_authenticated %}
+    <a class="action" href="{{ url_for('auth.account') }}">Личный кабинет →</a>
+  {% else %}
+    <a class="action" href="{{ url_for('auth.login') }}">Войти в кабинет →</a>
+    <a href="{{ url_for('auth.register') }}">Регистрация</a>
+  {% endif %}
+</section>
 {% endblock %}

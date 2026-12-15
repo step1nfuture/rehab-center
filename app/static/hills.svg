@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 500">
+ <defs>
+  <path id="fir" d="M0 0l-19 48h8l-18 38h13l-21 42h74L16 86h13L11 48h8Z"/>
+  <linearGradient id="mist"><stop stop-color="#e4f3ee"/><stop offset="1" stop-color="#e4f3ee" stop-opacity="0"/></linearGradient>
+ </defs>
+ <circle cx="406" cy="147" r="77" fill="#ffcc84"/>
+ <path fill="#b9ddd5" d="M0 308Q83 277 151 217T282 197Q378 265 455 203T600 136V500H0"/>
+ <path fill="#85bfb4" d="M0 341Q113 223 275 296T600 211V500H0"/>
+ <g fill="#579e90"><use href="#fir" transform="translate(155 206) scale(.8)"/><use href="#fir" transform="translate(210 235) scale(.58)"/><use href="#fir" transform="translate(540 146) scale(1.2)"/></g>
+ <path fill="#459587" d="M0 340Q176 248 325 325T600 283V500H0"/>
+ <path fill="#216d62" d="M0 400Q134 442 330 362T600 331V500H0"/>
+ <path fill="#fff1cd" d="M315 313Q488 337 319 381T440 500H264Q127 424 300 377T315 313"/>
+ <g fill="#124f49"><use href="#fir" transform="translate(511 209) scale(1.55)"/><use href="#fir" transform="translate(581 247) scale(1.2)"/><path d="M370 500Q436 408 600 376V500"/></g>
+ <path fill="none" stroke="#28665d" stroke-width="3" stroke-linecap="round" d="M213 107q15-4 23 8 6-14 21-16m7-27q11-3 17 6 6-11 16-11"/>
+ <path fill="url(#mist)" d="M0 0H190V500H0z"/>
+</svg>

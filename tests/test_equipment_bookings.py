@@ -76,6 +76,7 @@ def test_catalog_booking_conflicts_availability_and_owner_access():
                         equipment=equipment)
         db.session.add(item)
         db.session.flush()
+        plan_id = plan.id
         item_id, patient_user_id, staff_id = item.id, user.id, therapist.id
         db.session.commit()
 
@@ -84,6 +85,9 @@ def test_catalog_booking_conflicts_availability_and_owner_access():
         "item_id": item_id, "starts_at": "2026-12-12T10:00", "ends_at": "2026-12-12T10:30",
         "csrf_token": patient_csrf,
     }
+    assert "нет запланированных" in patient.get(booking_url).text
+    assert patient.post(booking_url, data=data).status_code == 200
+    assert staff.post(f"/plans/{plan_id}/publish", data={"csrf_token": staff_csrf}).status_code == 303
     assert patient.post(booking_url, data={**data, "ends_at": data["starts_at"]}).status_code == 200
     wrong_day = patient.post(booking_url, data={**data, "starts_at": "2026-12-11T10:00"})
     assert "Интервал должен попадать на дату назначения" in wrong_day.get_data(as_text=True)

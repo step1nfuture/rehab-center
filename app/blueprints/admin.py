@@ -3,8 +3,8 @@ from flask_login import current_user
 from flask_wtf import FlaskForm
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import defer, joinedload
-from wtforms import DateField, PasswordField, SelectField
-from wtforms.validators import DataRequired, EqualTo, InputRequired, Optional, ValidationError
+from wtforms import DateField, PasswordField, SelectField, StringField
+from wtforms.validators import DataRequired, EqualTo, InputRequired, Length, Optional, Regexp, ValidationError
 
 from app import db
 from app.models import Equipment, Patient, RehabPlan, RehabRequest, User
@@ -22,6 +22,12 @@ bp = Blueprint("admin", __name__, url_prefix="/admin")
 
 class AssignmentForm(FlaskForm):
     therapist_id = SelectField("Реабилитолог", coerce=int, validators=[InputRequired()])
+
+
+class TherapistNameForm(FlaskForm):
+    therapist_name = StringField("ФИО врача", filters=[lambda v: " ".join((v or "").split())],
+                                 validators=[DataRequired(), Length(max=150),
+                                             Regexp(r"\A[^\W\d_]+(?:[ ’'\-][^\W\d_]+)+\Z")])
 
 
 class AccountStatusForm(FlaskForm):
@@ -84,6 +90,24 @@ def _lock_account_or_404(user_id, actor_id):
         record_denial("user", user_id)
         abort(404)
     return user
+
+
+@bp.post("/users/<int(min=1,max=2147483647):user_id>/name")
+@role_required("admin")
+def set_therapist_name(user_id):
+    form = TherapistNameForm()
+    if not form.validate_on_submit():
+        flash("Укажите фамилию и имя буквами, не более 150 символов.", "error")
+    else:
+        user = _lock_account_or_404(user_id, current_user.id)
+        if user.role.name != "therapist":
+            abort(409, description="ФИО доступно только для реабилитолога.")
+        user.therapist_name = form.therapist_name.data
+        record_event("user.therapist_name_updated", actor_id=current_user.id,
+                     target_type="user", target_id=user.id)
+        db.session.commit()
+        flash("ФИО врача сохранено.", "success")
+    return redirect(url_for("admin.users"), code=303)
 
 
 @bp.post("/users/<int(min=1,max=2147483647):user_id>/block", defaults={"active": False})
@@ -159,7 +183,10 @@ def audit_log():
 def _assignment_form():
     therapists = db.session.scalars(active_therapists().order_by(User.username)).all()
     form = AssignmentForm()
-    form.therapist_id.choices = [(therapist.id, therapist.username) for therapist in therapists]
+    form.therapist_id.choices = [
+        (t.id, f"{t.specialist_name} ({t.username})" if t.specialist_name else t.username)
+        for t in therapists
+    ]
     return form
 
 
@@ -169,7 +196,7 @@ def requests():
     applications = db.session.scalars(request_list().options(
         defer(RehabRequest.reason, raiseload=True),
         joinedload(RehabRequest.patient).load_only(Patient.full_name, raiseload=True),
-        joinedload(RehabRequest.therapist).load_only(User.username, raiseload=True),
+        joinedload(RehabRequest.therapist).load_only(User.username, User.therapist_name, raiseload=True),
     )).all()
     return render_template(
         "admin/requests.html", form=_assignment_form(), applications=applications,

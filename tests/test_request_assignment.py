@@ -130,7 +130,10 @@ def test_assignment_and_plan_lifecycle_enforce_access_and_audit():
     assert created.status_code == 303
     assert therapist_client.post(create_url, data=payload).location == created.location
     assert created.location in therapist_client.get(staff_url).get_data(as_text=True)
-    assert payload["goal"] in patient.get(created.location).get_data(as_text=True)
+    assert patient.get(created.location).status_code == 404
+    assert created.location not in patient.get("/plans/").text
+    assert payload["goal"] in therapist_client.get(created.location).text
+    assert therapist_client.post(created.location + "/publish", data=payload).status_code == 409
     assert other_client.get(created.location).status_code == 404
     assert "В работе" in patient.get(patient_url).get_data(as_text=True)
 
@@ -169,6 +172,7 @@ def test_assignment_and_plan_lifecycle_enforce_access_and_audit():
         if error:
             assert error in response.get_data(as_text=True)
     assert therapist_client.post(item_url, data=item_data).location == created.location
+    assert therapist_client.post(created.location + "/publish", data=payload).status_code == 303
     patient_page = patient.get(created.location).get_data(as_text=True)
     assert "Упражнение" in patient_page and "Велотренажёр" in patient_page
     assert "Удалить назначение" not in patient_page

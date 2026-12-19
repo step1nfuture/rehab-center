@@ -16,10 +16,22 @@
 </dl>
 {% if can_edit %}
   <p><a href="{{ url_for('plans.edit', plan_id=plan.id) }}">Изменить план</a></p>
+  {% if plan.status == "draft" %}
+    <p>Черновик виден только врачу. После публикации пациент сможет приступить к занятиям.</p>
+    {% if items|selectattr('status', 'equalto', 'scheduled')|list %}
+      <form method="post" action="{{ url_for('plans.publish', plan_id=plan.id) }}">
+        {{ action_form.csrf_token(id="publish-plan-csrf") }}
+        <button type="submit">Опубликовать план</button>
+      </form>
+    {% else %}
+      <p>Для публикации добавьте назначение.</p>
+    {% endif %}
+  {% else %}
   <form method="post" action="{{ url_for('plans.finish_plan', plan_id=plan.id) }}">
     {{ action_form.csrf_token(id="finish-plan-csrf") }}
     <button type="submit">Завершить план</button>
   </form>
+  {% endif %}
 {% endif %}
 <h2>Назначения</h2>
 {% set relevant = items | rejectattr('status', 'equalto', 'cancelled') | list %}
@@ -43,7 +55,7 @@
         <p>{{ item_kinds[item.kind] }} · {{ item.scheduled_date.strftime("%d.%m.%Y") }} · {{ item.duration_minutes }} мин</p>
         <p>{{ item_statuses[item.status] }}</p>
         {% if item.equipment %}<p>Тренажёр {{ item.equipment.name }}</p>{% endif %}
-        {% if (can_edit or can_complete_items) and item.status == "scheduled"
+        {% if plan.status == "active" and (can_edit or can_complete_items) and item.status == "scheduled"
               and item.equipment and item.equipment.condition == "available" %}
           <a href="{{ url_for('equipment.book', equipment_id=item.equipment_id) }}">Забронировать тренажёр</a>
         {% endif %}
@@ -67,7 +79,7 @@
   <p>Назначений пока нет.</p>
 {% endif %}
 <h2>Динамика показателей</h2>
-{% if can_edit %}
+{% if can_edit and plan.status == "active" %}
   <p><a href="{{ url_for('plans.new_progress', plan_id=plan.id) }}">Добавить показатели</a></p>
 {% endif %}
 {% if progress %}

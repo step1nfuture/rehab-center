@@ -17,14 +17,31 @@ class Role(db.Model):
     users = db.relationship("User", back_populates="role")
 
 
+# Учебные имена только для зарезервированных аккаунтов генератора.
+DEMO_THERAPISTS = {
+    f"rehab-therapist-{i:02d}@seed.local": name
+    for i, name in enumerate((
+        "Белова Анна Игоревна", "Орлов Михаил Андреевич", "Власова Елена Олеговна",
+        "Волков Илья Петрович", "Соколова Мария Ивановна", "Павлов Алексей Сергеевич",
+        "Миронова Ирина Викторовна", "Лебедев Иван Романович", "Зайцева Дарья Александровна",
+        "Кузнецов Андрей Максимович",
+    ), 1)
+}
+
+
 class User(UserMixin, db.Model):
     __tablename__ = "users"
 
     id = sa.Column(sa.Integer, primary_key=True)
     username = sa.Column(sa.String(100), nullable=False, unique=True)
+    therapist_name = sa.Column(EncryptedString())
     password_hash = sa.Column(sa.String(255), nullable=False)
     role_id = sa.Column(sa.ForeignKey("roles.id"), nullable=False, index=True)
     is_active = sa.Column(sa.Boolean, nullable=False, server_default=sa.true())
+
+    @property
+    def specialist_name(self):
+        return self.therapist_name or DEMO_THERAPISTS.get(self.username)
 
     role = db.relationship("Role", back_populates="users")
     patient = db.relationship("Patient", back_populates="user", uselist=False)

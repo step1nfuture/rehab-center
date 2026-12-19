@@ -3,8 +3,8 @@
 {% block content %}
 <h1>Учётные записи</h1>
 <p><a href="{{ url_for('admin.dashboard') }}">Панель администратора</a></p>
-{% for message in get_flashed_messages(category_filter=["success"]) %}
-  <p role="status">{{ message }}</p>
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <p role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
 {% endfor %}
 <table>
   <thead>
@@ -13,7 +13,18 @@
   <tbody>
     {% for user, has_patient_profile in accounts %}
       <tr>
-        <td>{{ user.username }}</td>
+        <td>
+          <strong>{{ user.username }}</strong>
+          {% if user.role.name == "therapist" %}
+            <form method="post" action="{{ url_for('admin.set_therapist_name', user_id=user.id) }}">
+              {{ form.csrf_token(id="name-csrf-" ~ user.id) }}
+              <label for="name-{{ user.id }}">ФИО врача</label>
+              <input id="name-{{ user.id }}" name="therapist_name" type="text" maxlength="150"
+                     required value="{{ user.specialist_name or '' }}">
+              <button type="submit">Сохранить ФИО</button>
+            </form>
+          {% endif %}
+        </td>
         <td>{{ role_labels.get(user.role.name, user.role.name) }}</td>
         <td>{{ "Активна" if user.is_active else "Заблокирована" }}</td>
         <td>

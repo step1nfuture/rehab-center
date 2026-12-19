@@ -19,7 +19,7 @@
         <time datetime="{{ application.created_at.date().isoformat() }}">{{ application.created_at.strftime("%d.%m.%Y") }}</time>
         <strong>{{ status_labels[application.status] }}</strong>
         {% if application.therapist %}
-          <p>Реабилитолог {{ application.therapist.username }}</p>
+          <p>Реабилитолог — {{ application.therapist.specialist_name or "ФИО уточняется" }}</p>
         {% endif %}
         <p>{{ application.reason }}</p>
       </li>

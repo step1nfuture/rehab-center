@@ -16,7 +16,7 @@ from app.services.audit import record_denial, record_event
 from app.services.rehab_plans import (
     OPEN_PLAN_STATUSES, add_progress, assigned_request, complete_item, complete_plan, create_draft,
     dates_fit_items, delete_item, editable_plan, patient_plan_scope, plan_for_request, plan_items,
-    plan_progress, save_item, update_plan,
+    plan_progress, publish_plan, save_item, update_plan,
 )
 from app.services.rehab_requests import REQUEST_STATUS_LABELS, requests_for_therapist
 
@@ -282,10 +282,31 @@ def mark_item_complete(plan_id, item_id):
     return redirect(url_for("plans.detail", plan_id=plan_id), code=303)
 
 
+@bp.post("/<int(min=1,max=2147483647):plan_id>/publish")
+@role_required("therapist")
+def publish(plan_id):
+    plan = _editable_plan_or_404(plan_id)
+    if not PlanActionForm().validate_on_submit():
+        abort(400)
+    if plan.status != "draft":
+        abort(409, description="План уже опубликован.")
+    if not db.session.scalar(select(plan_items(plan_id).where(PlanItem.status == "scheduled").exists())):
+        abort(409, description="Сначала добавьте назначение.")
+    publish_plan(plan, current_user.id)
+    return redirect(url_for("plans.detail", plan_id=plan_id), code=303)
+
+
+def _active_plan(plan_id):
+    plan = _editable_plan_or_404(plan_id)
+    if plan.status != "active":
+        abort(409, description="Сначала опубликуйте план.")
+    return plan
+
+
 @bp.route("/<int(min=1,max=2147483647):plan_id>/progress/new", methods=["GET", "POST"])
 @role_required("therapist")
 def new_progress(plan_id):
-    plan = _editable_plan_or_404(plan_id)
+    plan = _active_plan(plan_id)
     form = ProgressForm()
     if form.validate_on_submit():
         add_progress(plan, current_user.id, metrics=form.metrics.data, comment=form.comment.data or None)
@@ -296,7 +317,7 @@ def new_progress(plan_id):
 @bp.post("/<int(min=1,max=2147483647):plan_id>/complete")
 @role_required("therapist")
 def finish_plan(plan_id):
-    plan = _editable_plan_or_404(plan_id)
+    plan = _active_plan(plan_id)
     if not PlanActionForm().validate_on_submit():
         abort(400)
     complete_plan(plan, current_user.id)
@@ -314,7 +335,7 @@ def detail(plan_id):
     assigned_therapist = not is_patient and editable_plan(plan_id, current_user.id) is not None
     is_open = plan.status in OPEN_PLAN_STATUSES
     can_edit = assigned_therapist and is_open
-    can_complete_items = is_patient and is_open
+    can_complete_items = is_patient and plan.status == "active"
     progress = plan_progress(plan_id, include_comments=assigned_therapist) if is_patient or assigned_therapist else []
     items = db.session.scalars(plan_items(plan_id)
         .options(joinedload(PlanItem.equipment).load_only(Equipment.name, Equipment.condition))

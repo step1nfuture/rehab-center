@@ -22,7 +22,7 @@ class AdministratorRequired(Exception):
 
 def accounts():
     return select(User, User.patient.has().label("has_patient_profile")).options(
-        load_only(User.username, User.is_active, raiseload=True),
+        load_only(User.username, User.therapist_name, User.is_active, raiseload=True),
         joinedload(User.role).load_only(Role.name, raiseload=True),
     ).order_by(User.username, User.id)
 

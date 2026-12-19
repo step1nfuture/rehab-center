@@ -106,3 +106,23 @@ header { border-top:4px solid #9a6b45 }
 #phone-hint { display:block; color:#625a70 }
 .auth-register input#phone[aria-invalid=true] { border-color:#a32b31 }
 .auth-register form:has(#phone[aria-invalid=true]) #phone-hint { color:#a32b31 }
+
+.admin-users form { display:grid; gap:8px; margin:10px 0 }
+.admin-users td:first-child { overflow-wrap:anywhere; min-width:180px }
+@media(max-width:900px) {
+  .admin-users table, .admin-users tbody, .admin-users tr, .admin-users td {
+    display:block; min-width:0; width:100%; overflow:visible
+  }
+  .admin-users thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .admin-users tr { border:1px solid var(--line); border-radius:14px; padding:16px; margin:14px 0 }
+  .admin-users td { padding:4px 0; border:0 }
+  .admin-users td:first-child { min-width:0 }
+  .admin-users td:first-child strong { font-size:18px }
+  .admin-users td:nth-child(2), .admin-users td:nth-child(3) { display:inline; color:#655876 }
+  .admin-users td:nth-child(3)::before { content:" · " }
+  .admin-users td:last-child { border-top:1px solid var(--line); margin-top:12px }
+  .admin-users td button { min-height:44px }
+  .admin-users td a { display:block; text-align:center; padding:10px }
+  .admin-users td p { margin:0 }
+  .admin-users td p + form button { background:#f1ebf7; color:var(--ink) }
+}

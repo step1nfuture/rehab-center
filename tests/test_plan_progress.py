@@ -68,6 +68,15 @@ def test_patient_completion_progress_and_final_plan_are_scoped_and_audited():
     plan_url = f"/plans/{plan_id}"
     complete_url = f"{plan_url}/items/{item_id}/complete"
     patient_data = {"csrf_token": patient_csrf}
+    assert patient.post(complete_url, data=patient_data).status_code == 404
+    assert therapist.get(f"{plan_url}/progress/new").status_code == 409
+    assert therapist.post(f"{plan_url}/complete", data={"csrf_token": staff_csrf}).status_code == 409
+    publish = f"{plan_url}/publish"
+    assert patient.post(publish, data=patient_data).status_code == 403
+    assert other.post(publish, data={"csrf_token": other_csrf}).status_code == 404
+    assert therapist.post(publish).status_code == 400
+    assert therapist.post(publish, data={"csrf_token": staff_csrf}).status_code == 303
+    assert therapist.post(publish, data={"csrf_token": staff_csrf}).status_code == 409
     assert patient.post(f"/plans/{foreign_plan_id}/items/{foreign_item_id}/complete", data=patient_data).status_code == 404
     assert patient.post(f"{plan_url}/items/{foreign_item_id}/complete", data=patient_data).status_code == 404
     assert patient.post(f"{plan_url}/items/{missed_id}/complete", data=patient_data).status_code == 409
@@ -113,7 +122,7 @@ def test_patient_completion_progress_and_final_plan_are_scoped_and_audited():
         progress = db.session.execute(select(ProgressRecord).where(ProgressRecord.plan_id == plan_id)).scalar_one()
         for action, actor_id, target_id in (
             ("plan_item.completed", patient_id, item_id),
-            ("rehab_plan.activated", patient_id, plan_id),
+            ("rehab_plan.activated", therapist_id, plan_id),
             ("progress_record.created", therapist_id, progress.id),
             ("rehab_plan.completed", therapist_id, plan_id),
             ("rehab_request.completed", therapist_id, plan.request_id),

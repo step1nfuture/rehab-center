@@ -7,7 +7,7 @@
   <a href="{{ url_for(endpoint) }}"><strong>{{ title }} →</strong><span>{{ hint }}</span></a>
 {% endmacro %}
 {% set role = current_user.role.name %}
-<p>{{ {'patient':'Пациент', 'therapist':'Реабилитолог', 'admin':'Администратор'}.get(role) }} · {{ patient_name or current_user.username }}</p>
+<p>{{ {'patient':'Пациент', 'therapist':'Реабилитолог', 'admin':'Администратор'}.get(role) }} · {{ patient_name or (current_user.specialist_name if role == "therapist" else none) or current_user.username }}</p>
 <div class="cards">
   {% if role == 'patient' %}
     {{ tile('patients.requests', 'Заявки на реабилитацию', 'Подать заявку или узнать её статус') }}

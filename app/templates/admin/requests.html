@@ -18,7 +18,7 @@
           <td>{{ status_labels[application.status] }}</td>
           <td>
             {% if application.therapist %}
-              {{ application.therapist.username }}
+              {{ application.therapist.specialist_name or application.therapist.username }}
             {% elif application.status == "submitted" and form.therapist_id.choices %}
               <form method="post" action="{{ url_for('admin.assign_request', request_id=application.id) }}">
                 {{ form.csrf_token(id="csrf-token-" ~ application.id) }}

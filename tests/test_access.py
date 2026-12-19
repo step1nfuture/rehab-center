@@ -66,7 +66,7 @@ def test_plan_visibility_and_staff_role_matrix_are_enforced():
             for name, role in (("therapist", "therapist"), ("other-therapist", "therapist"), ("admin", "admin"))
         }
         patient = db.session.scalar(select(User).where(User.username == "first")).patient
-        plan = RehabPlan(patient=patient, rehabilitologist=staff["therapist"],
+        plan = RehabPlan(status="active", patient=patient, rehabilitologist=staff["therapist"],
                          start_date=date(2026, 1, 1), goal="Синтетическая цель")
         db.session.add_all([plan, *staff.values()])
         db.session.flush()

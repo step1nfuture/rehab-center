@@ -58,7 +58,7 @@ def editable_plan(plan_id, therapist_id, *, lock=False):
 
 
 def patient_plan_scope(user_id):
-    return RehabPlan.patient.has(Patient.user_id == user_id)
+    return (RehabPlan.status != "draft") & RehabPlan.patient.has(Patient.user_id == user_id)
 
 
 def plan_items(plan_id):
@@ -111,15 +111,14 @@ def plan_progress(plan_id, *, include_comments):
     return db.session.scalars(query).all()
 
 
-def _activate_draft(plan, actor_id):
-    if plan.status == "draft":
-        plan.status = "active"
-        record_event("rehab_plan.activated", actor_id=actor_id, target_type="rehab_plan", target_id=plan.id)
+def publish_plan(plan, therapist_id):
+    plan.status = "active"
+    record_event("rehab_plan.activated", actor_id=therapist_id, target_type="rehab_plan", target_id=plan.id)
+    db.session.commit()
 
 
 def complete_item(plan, item, patient_user_id):
     item.status = "completed"
-    _activate_draft(plan, patient_user_id)
     record_event("plan_item.completed", actor_id=patient_user_id, target_type="plan_item", target_id=item.id)
     db.session.commit()
 
@@ -127,7 +126,6 @@ def complete_item(plan, item, patient_user_id):
 def add_progress(plan, therapist_id, *, metrics, comment):
     progress = ProgressRecord(plan_id=plan.id, metrics=metrics, comment=comment)
     db.session.add(progress)
-    _activate_draft(plan, therapist_id)
     db.session.flush()
     record_event("progress_record.created", actor_id=therapist_id,
                  target_type="progress_record", target_id=progress.id)

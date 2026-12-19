@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from app import db
 from app.models import Equipment, EquipmentBooking, Patient, PlanItem, RehabPlan, RehabRequest
 from app.services.audit import record_event
-from app.services.rehab_plans import OPEN_PLAN_STATUSES, patient_plan_scope
+from app.services.rehab_plans import patient_plan_scope
 
 
 EQUIPMENT_STATES = {
@@ -34,7 +34,7 @@ def eligible_items(equipment_id, user):
         PlanItem.plan,
     ).join(RehabPlan.patient).where(
         PlanItem.equipment_id == equipment_id, PlanItem.status == "scheduled",
-        RehabPlan.status.in_(OPEN_PLAN_STATUSES),
+        RehabPlan.status == "active",
     )
     if user.role.name == "patient":
         return query.where(patient_plan_scope(user.id))

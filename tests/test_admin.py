@@ -72,6 +72,12 @@ def test_admin_panel_guards_accounts_and_revokes_sessions():
     assert admin.get("/admin/").status_code == 200
     accounts = admin.get("/admin/users").get_data(as_text=True)
     assert "staff-one" in accounts and "Клинический профиль" not in accounts
+    name_url = f"/admin/users/{staff_id}/name"
+    assert staff.post(name_url, data={"csrf_token": staff_csrf}).status_code == 403
+    assert admin.post(name_url).status_code == 400
+    assert admin.post(name_url, data={**data, "therapist_name": "123"}, follow_redirects=True).text.find("Укажите фамилию") >= 0
+    assert admin.post(name_url, data={**data, "therapist_name": "Волкова Анна Ивановна"}).status_code == 303
+    assert "Волкова Анна Ивановна" in admin.get("/admin/users").text
     assert admin.post(f"/admin/users/{admin_id}/block", data=data).status_code == 409
     assert admin.post(f"/admin/users/{admin_id}/role", data={**data, "role": "therapist"}).status_code == 409
     assert admin.post(f"/admin/users/{staff_id}/role", data={**data, "role": "patient"}).status_code == 409

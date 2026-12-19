@@ -79,7 +79,7 @@ def test_rehabilitation_workflow_from_patient_request_to_completed_plan():
     assert created.status_code == 303
     plan_url = created.location
     assert "В работе" in _body(patient.get(patient_requests))
-    assert plan_url in _body(patient.get("/plans/"))
+    assert plan_url not in _body(patient.get("/plans/"))
 
     item_url = f"{plan_url}/items/new"
     title = "Упражнение на подвижность"
@@ -87,6 +87,8 @@ def test_rehabilitation_workflow_from_patient_request_to_completed_plan():
                    scheduled_date="2026-12-12", duration_minutes="15", equipment_id="0").location == plan_url
     with app.app_context():
         item_id = db.session.execute(select(PlanItem.id)).scalar_one()
+    assert _submit(therapist, f"{plan_url}/publish", plan_url).location == plan_url
+    assert plan_url in _body(patient.get("/plans/"))
     complete_item_url = f"{plan_url}/items/{item_id}/complete"
     assert complete_item_url in _body(patient.get(plan_url))
     assert _submit(patient, complete_item_url, plan_url).location == plan_url

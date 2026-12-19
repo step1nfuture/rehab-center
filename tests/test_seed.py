@@ -151,9 +151,13 @@ def test_encryption_migration_preserves_existing_rehabilitation_fields(seed_app)
     previous_revision = "2a5051c8b3f7"
     downgrade(revision=previous_revision)
     patient = Patient(full_name="Synthetic patient", birth_date=date(1990, 1, 1))
-    therapist = User(username="synthetic-therapist", role=Role(name="therapist"), password_hash="unused")
-    db.session.add_all([patient, therapist])
+    # Эта ревизия предшествует добавлению therapist_name.
+    role = Role(name="therapist")
+    db.session.add_all([patient, role])
     db.session.flush()
+    therapist_id = db.session.scalar(sa.insert(User.__table__).values(
+        username="synthetic-therapist", role_id=role.id, password_hash="unused",
+    ).returning(User.id))
 
     goal = "Восстановить подвижность"
     title = "Я" * 255
@@ -162,7 +166,7 @@ def test_encryption_migration_preserves_existing_rehabilitation_fields(seed_app)
         "INSERT INTO rehab_plans (id, patient_id, rehabilitologist_id, start_date, goal) "
         "VALUES (1, :patient, :therapist, :day, :goal)"
     ).bindparams(sa.bindparam("day", type_=sa.Date())), {
-        "patient": patient.id, "therapist": therapist.id, "day": AS_OF, "goal": goal,
+        "patient": patient.id, "therapist": therapist_id, "day": AS_OF, "goal": goal,
     })
     db.session.execute(sa.text(
         "INSERT INTO plan_items (id, plan_id, kind, title, scheduled_date, duration_minutes) "

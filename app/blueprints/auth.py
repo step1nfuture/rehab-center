@@ -6,7 +6,7 @@ from flask_login import current_user, login_required, login_user, logout_user
 from flask_wtf import FlaskForm
 from sqlalchemy import select
 from wtforms import DateField, PasswordField, StringField
-from wtforms.validators import DataRequired, EqualTo, Length, Regexp, ValidationError
+from wtforms.validators import DataRequired, EqualTo, Length, Optional, Regexp, ValidationError
 
 from app import db
 from app.models import Patient
@@ -58,7 +58,11 @@ class RegistrationForm(LoginForm):
     full_name = StringField("ФИО", filters=[_clean], validators=[
         DataRequired(message="Введите ФИО."),
         Length(max=255, message="Максимум 255 символов."),
+        Regexp(r"\A[^\W\d_]+(?:[ '’\-][^\W\d_]+)+\Z", message="Введите имя и фамилию буквами; допускаются пробел, дефис и апостроф."),
     ])
+    phone = StringField("Телефон (необязательно)", filters=[_clean], validators=[
+        Optional(), Regexp(r"\A\+?[0-9]{7,15}\Z", message="Введите от 7 до 15 цифр, можно начать с +."),
+    ], render_kw={"type": "tel", "inputmode": "tel", "pattern": r"\+?[0-9]{7,15}", "maxlength": 16, "data-phone": "true"})
     birth_date = DateField("Дата рождения", validators=[DataRequired(message="Введите дату рождения.")])
     password = PasswordField("Пароль", validators=[
         DataRequired(message="Введите пароль."),
@@ -80,7 +84,7 @@ def register():
         return redirect(url_for("auth.account"))
     form = RegistrationForm()
     if form.validate_on_submit():
-        if register_patient(form.username.data, form.password.data, form.full_name.data, form.birth_date.data):
+        if register_patient(form.username.data, form.password.data, form.full_name.data, form.birth_date.data, phone=form.phone.data or None):
             return redirect(url_for("auth.login", registered=1))
         form.username.errors.append("Этот логин уже занят.")
     return render_template("auth/register.html", form=form)

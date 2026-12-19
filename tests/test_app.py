@@ -13,7 +13,7 @@ def test_home_page_and_blueprints():
 
     assert response.status_code == 200
     assert "Центр реабилитации" in response.get_data(as_text=True)
-    assert set(app.blueprints) == {"auth", "patients", "plans", "equipment", "admin"}
+    assert set(app.blueprints) == {"auth", "patients", "plans", "equipment", "admin", "public"}
 
 
 def test_database_error_hides_values_in_response_and_log(caplog):

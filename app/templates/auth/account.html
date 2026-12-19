@@ -2,19 +2,29 @@
 {% block title %}Личный кабинет{% endblock %}
 {% block content %}
 <h1>Личный кабинет</h1>
-<p>{{ patient_name if patient_name is not none else current_user.username }}</p>
-{% if patient_name is not none %}
-  <p><a href="{{ url_for('patients.requests') }}">Заявки на реабилитацию</a></p>
-  <p><a href="{{ url_for('plans.my_plans') }}">Мои планы восстановления</a></p>
-{% elif current_user.role.name in ("therapist", "admin") %}
-  <p><a href="{{ url_for('plans.workspace') }}">Раздел сотрудников</a></p>
-  {% if current_user.role.name == "admin" %}
-    <p><a href="{{ url_for('admin.dashboard') }}">Панель администратора</a></p>
-    <p><a href="{{ url_for('admin.requests') }}">Заявки пациентов</a></p>
-  {% else %}
-    <p><a href="{{ url_for('plans.assigned_requests') }}">Назначенные мне заявки</a></p>
+
+{% macro tile(endpoint, title, hint) %}
+  <a href="{{ url_for(endpoint) }}"><strong>{{ title }} →</strong><span>{{ hint }}</span></a>
+{% endmacro %}
+{% set role = current_user.role.name %}
+<p>{{ {'patient':'Пациент', 'therapist':'Реабилитолог', 'admin':'Администратор'}.get(role) }} · {{ patient_name or current_user.username }}</p>
+<div class="cards">
+  {% if role == 'patient' %}
+    {{ tile('patients.requests', 'Заявки на реабилитацию', 'Подать заявку или узнать её статус') }}
+    {{ tile('plans.my_plans', 'Мои планы восстановления', 'Посмотреть назначения и прогресс') }}
+  {% elif role == 'therapist' %}
+    {{ tile('plans.assigned_requests', 'Назначенные мне заявки', 'Открыть заявку и составить план восстановления') }}
+    {{ tile('plans.workspace', 'Раздел сотрудников', 'Перейти к работе с пациентами') }}
+  {% elif role == 'admin' %}
+    {{ tile('admin.dashboard', 'Панель администратора', 'Сводка работы центра') }}
+    {{ tile('admin.requests', 'Заявки пациентов', 'Назначить реабилитолога') }}
+    {{ tile('admin.users', 'Учётные записи', 'Управлять доступом и паролями') }}
+    {{ tile('admin.audit_log', 'Журнал аудита', 'Проверить действия пользователей') }}
+    {{ tile('plans.workspace', 'Раздел сотрудников', 'Открыть рабочие разделы') }}
   {% endif %}
-{% endif %}
+  {{ tile('equipment.catalog', 'Тренажёры', 'Проверить доступность оборудования') }}
+  {{ tile('equipment.bookings', 'Мои бронирования', 'Посмотреть расписание занятий') }}
+</div>
 <form method="post" action="{{ url_for('auth.logout') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <button type="submit">Выйти</button>

@@ -1,4 +1,4 @@
-from flask import Flask, render_template
+from flask import Flask, abort, render_template, request
 from flask_bcrypt import Bcrypt
 from flask_login import LoginManager
 from flask_migrate import Migrate
@@ -55,6 +55,25 @@ def create_app(test_config=None):
     app.cli.add_command(create_admin)
     app.cli.add_command(create_therapist)
     app.cli.add_command(export_datalens)
+
+    @app.before_request
+    def reject_malformed_paths():
+        if "\\" in request.path or "//" in request.path:
+            abort(404)
+
+    @app.after_request
+    def security_headers(response):
+        response.headers.setdefault("Content-Security-Policy", "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'")
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+        return response
+
+    @app.errorhandler(400)
+    @app.errorhandler(404)
+    @app.errorhandler(405)
+    @app.errorhandler(409)
+    def http_error(error):
+        return render_template("error.html", code=error.code, message=error.description), error.code
 
     @app.errorhandler(SQLAlchemyError)
     def database_error(error):

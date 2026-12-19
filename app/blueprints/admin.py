@@ -1,18 +1,19 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 from flask_wtf import FlaskForm
-from sqlalchemy import update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import defer, joinedload
-from wtforms import DateField, SelectField
-from wtforms.validators import InputRequired, Optional, ValidationError
+from wtforms import DateField, PasswordField, SelectField
+from wtforms.validators import DataRequired, EqualTo, InputRequired, Length, Optional, ValidationError
 
 from app import db
-from app.models import Patient, RehabRequest, User
+from app.models import Equipment, Patient, RehabPlan, RehabRequest, User
 from app.services.access import role_required
 from app.services.accounts import (
     ROLE_LABELS, AccountChangeError, AdministratorRequired, accounts, change_active_status,
-    change_role, lock_account_for_admin,
+    change_role, lock_account_for_admin, reset_password,
 )
+from app.services.credentials import password_complexity_error
 from app.services.audit import audit_actions, audit_entries, display_audit_time, record_denial, record_event
 from app.services.rehab_requests import REQUEST_STATUS_LABELS, active_therapists, request_list
 
@@ -25,6 +26,18 @@ class AssignmentForm(FlaskForm):
 
 class AccountStatusForm(FlaskForm):
     pass
+
+
+class PasswordResetForm(FlaskForm):
+    password = PasswordField("Новый пароль", validators=[DataRequired(), Length(min=12, max=72)])
+    password_repeat = PasswordField("Повторите пароль", validators=[DataRequired(), EqualTo("password", message="Пароли должны совпадать.")])
+
+    def validate_password(self, field):
+        if len(field.data.encode("utf-8")) > 72:
+            raise ValidationError("Пароль должен занимать не более 72 байт в UTF-8.")
+        error = password_complexity_error(field.data)
+        if error:
+            raise ValidationError(error)
 
 
 class AccountRoleForm(FlaskForm):
@@ -48,7 +61,13 @@ class AuditFilterForm(FlaskForm):
 @bp.get("/")
 @role_required("admin")
 def dashboard():
-    return render_template("admin/dashboard.html")
+    counts = {
+        "patients": db.session.scalar(select(func.count()).select_from(Patient)),
+        "requests": db.session.scalar(select(func.count()).select_from(RehabRequest).where(RehabRequest.status == "submitted")),
+        "plans": db.session.scalar(select(func.count()).select_from(RehabPlan).where(RehabPlan.status == "active")),
+        "equipment": db.session.scalar(select(func.count()).select_from(Equipment).where(Equipment.condition == "available")),
+    }
+    return render_template("admin/dashboard.html", counts=counts)
 
 
 @bp.get("/users")
@@ -106,6 +125,21 @@ def set_role(user_id):
     if changed:
         flash("Роль обновлена. Активные сессии пользователя отозваны.", "success")
     return redirect(url_for("admin.users"), code=303)
+
+
+@bp.route("/users/<int(min=1,max=2147483647):user_id>/reset-password", methods=["GET", "POST"])
+@role_required("admin")
+def password_reset(user_id):
+    actor_id = current_user.id
+    if user_id == actor_id:
+        abort(409, description="Сброс собственного пароля через эту форму запрещён.")
+    user = _lock_account_or_404(user_id, actor_id)
+    form = PasswordResetForm()
+    if form.validate_on_submit():
+        reset_password(user, actor_id, form.password.data)
+        flash("Пароль изменён, прежние сеансы пользователя отозваны.", "success")
+        return redirect(url_for("admin.users"), code=303)
+    return render_template("admin/password_reset.html", form=form, user=user)
 
 
 @bp.get("/audit")

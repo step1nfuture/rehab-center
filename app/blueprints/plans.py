@@ -57,7 +57,7 @@ class PlanItemForm(FlaskForm):
     duration_minutes = IntegerField("Длительность, мин", validators=[
         InputRequired(message="Укажите длительность."),
         NumberRange(min=1, max=2147483647, message="Длительность должна быть положительным целым числом."),
-    ])
+    ], render_kw={"min": 1, "step": 1, "inputmode": "numeric", "data-digits": "true"})
     equipment_id = SelectField("Тренажёр", coerce=int, default=0)
 
     def __init__(self, plan, **kwargs):

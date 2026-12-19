@@ -2,6 +2,12 @@
 {% block title %}Панель администратора{% endblock %}
 {% block content %}
 <h1>Панель администратора</h1>
+<div class="stat-grid" aria-label="Сводка работы центра">
+  <article><span>Пациенты</span><strong>{{ counts.patients }}</strong></article>
+  <article><span>Новые заявки</span><strong>{{ counts.requests }}</strong></article>
+  <article><span>Активные планы</span><strong>{{ counts.plans }}</strong></article>
+  <article><span>Доступные тренажёры</span><strong>{{ counts.equipment }}</strong></article>
+</div>
 <ul>
   <li><a href="{{ url_for('admin.users') }}">Учётные записи</a></li>
   <li><a href="{{ url_for('admin.audit_log') }}">Журнал аудита</a></li>

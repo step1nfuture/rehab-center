@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Ошибка {{ code }}{% endblock %}
+{% block content %}
+<section class="error-card">
+  <strong class="error-code">{{ code }}</strong>
+  <h1>{{ {400: "Некорректный запрос", 403: "Доступ запрещён", 404: "Страница не найдена", 405: "Метод не поддерживается", 409: "Конфликт данных"}.get(code, "Ошибка") }}</h1>
+  {% if code == 404 %}<p>Проверьте адрес или вернитесь на главную страницу.</p>{% elif code == 405 %}<p>Откройте страницу через меню сайта.</p>{% else %}<p>{{ message }}</p>{% endif %}
+  <a class="action" href="{{ url_for('index') }}">На главную</a>
+</section>
+{% endblock %}

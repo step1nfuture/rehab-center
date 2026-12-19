@@ -30,6 +30,7 @@
             <button type="submit">Сохранить роль</button>
           </form>
           {% if user.id != current_user.id %}
+            <p><a href="{{ url_for('admin.password_reset', user_id=user.id) }}">Сбросить пароль</a></p>
             <form method="post" action="{{ url_for('admin.set_status', user_id=user.id, active=not user.is_active) }}">
               {{ form.csrf_token(id="status-csrf-" ~ user.id) }}
               <button type="submit">{{ "Заблокировать" if user.is_active else "Разблокировать" }}</button>

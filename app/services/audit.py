@@ -1,6 +1,6 @@
 from datetime import date, datetime, time, timedelta, timezone
 
-from flask import redirect, request, url_for
+from flask import redirect, render_template, request, url_for
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError
 from sqlalchemy import select
@@ -72,4 +72,5 @@ def register_audit_handlers(app):
     @app.errorhandler(CSRFError)
     def audit_access_error(error):
         record_denial()
-        return error
+        message = "Доступ запрещён." if error.code == 403 else "Форма устарела или запрос некорректен. Обновите страницу."
+        return render_template("error.html", code=error.code, message=message), error.code

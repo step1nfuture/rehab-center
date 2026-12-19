@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Центр реабилитации{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p>Учебный проект. Все сведения приведены для примера.</p>
+<div class="cards {{ key }}">
+  {% for name, description, detail in rows %}
+    <article id="entry-{{ loop.index }}">
+      <h2>{{ name }}</h2>
+      <span>{{ description }}</span>
+      <strong>{{ detail }}</strong>
+    </article>
+  {% endfor %}
+</div>
+{% if key == 'services' %}
+  <a class="action" href="{{ url_for('public.prices') }}">Посмотреть цены</a>
+{% endif %}
+{% if not current_user.is_authenticated %}
+  <a href="{{ url_for('auth.login') }}">Войти для подачи заявки</a>
+{% elif current_user.role.name == 'patient' %}
+  <a href="{{ url_for('patients.requests') }}">Подать заявку</a>
+{% endif %}
+{% endblock %}

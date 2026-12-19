@@ -4,7 +4,7 @@ from flask_wtf import FlaskForm
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 from wtforms import DateField, DateTimeLocalField, SelectField, StringField
-from wtforms.validators import DataRequired, InputRequired, Length, Optional, ValidationError
+from wtforms.validators import DataRequired, InputRequired, Length, Optional, Regexp, ValidationError
 
 from app import db
 from app.models import Equipment, EquipmentBooking, PlanItem
@@ -25,7 +25,7 @@ def _strip(value):
 class EquipmentForm(FlaskForm):
     name = StringField("Название", filters=[_strip], validators=[DataRequired(), Length(max=255)])
     equipment_type = StringField("Тип", filters=[_strip], validators=[DataRequired(), Length(max=100)])
-    inventory_number = StringField("Инвентарный номер", filters=[_strip], validators=[DataRequired(), Length(max=64)])
+    inventory_number = StringField("Инвентарный номер", filters=[_strip], validators=[DataRequired(), Length(max=64), Regexp(r"\A[A-Za-zА-Яа-яЁё0-9][A-Za-zА-Яа-яЁё0-9._/-]*\Z", message="Допустимы буквы, цифры и знаки . _ / -.")])
     condition = SelectField("Состояние", default="available", validators=[InputRequired()])
     maintenance_date = DateField("Дата ТО", validators=[Optional()])
 

@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select, update
 from sqlalchemy.orm import joinedload, load_only
 
-from app import db
+from app import bcrypt, db
 from app.models import Role, Session, User
 from app.services.audit import record_event
 from app.services.auth import get_or_create_role
@@ -70,6 +70,13 @@ def change_active_status(user, actor_id, active):
         _revoke_sessions(user.id)
     _save_change("user.unblocked" if active else "user.blocked", user, actor_id)
     return True
+
+
+def reset_password(user, actor_id, password):
+    """Replace the hash and revoke all active sessions in one transaction."""
+    user.password_hash = bcrypt.generate_password_hash(password).decode("ascii")
+    _revoke_sessions(user.id)
+    _save_change("user.password_reset", user, actor_id)
 
 
 def change_role(user, actor_id, role_name):

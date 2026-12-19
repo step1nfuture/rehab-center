@@ -43,7 +43,7 @@ def get_or_create_role(name):
     return role
 
 
-def register_patient(username, password, full_name, birth_date):
+def register_patient(username, password, full_name, birth_date, *, phone=None):
     if _find_user(username) is not None:
         return False
     user = User(
@@ -51,7 +51,7 @@ def register_patient(username, password, full_name, birth_date):
         password_hash=bcrypt.generate_password_hash(password).decode("ascii"),
         role=get_or_create_role("patient"),
     )
-    db.session.add(Patient(user=user, full_name=full_name, birth_date=birth_date))
+    db.session.add(Patient(user=user, full_name=full_name, birth_date=birth_date, phone=phone))
     try:
         db.session.flush()
         record_event("patient.registered", actor_id=user.id, target_type="patient", target_id=user.patient.id)

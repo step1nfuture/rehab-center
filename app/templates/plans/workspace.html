@@ -3,4 +3,7 @@
 {% block content %}
 <h1>Раздел сотрудников</h1>
 <p>Просмотр планов доступен пациенту и назначенному реабилитологу.</p>
+
+<a class="action" href="{{ url_for('admin.requests') }}">Заявки пациентов</a>
+<a href="{{ url_for('equipment.catalog') }}">Тренажёры</a>
 {% endblock %}

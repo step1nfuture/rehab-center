@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_status.html" import badge %}
 {% block title %}План восстановления{% endblock %}
 {% block content %}
 <h1>План восстановления</h1>
@@ -12,7 +13,7 @@
     <dd>{{ plan.end_date.strftime("%d.%m.%Y") }}</dd>
   {% endif %}
   <dt>Статус</dt>
-  <dd>{{ status_labels[plan.status] }}</dd>
+  <dd>{{ badge(plan.status, status_labels[plan.status]) }}</dd>
 </dl>
 {% if can_edit %}
   <p><a href="{{ url_for('plans.edit', plan_id=plan.id) }}">Изменить план</a></p>
@@ -53,11 +54,11 @@
       <li>
         <strong>{{ item.title }}</strong>
         <p>{{ item_kinds[item.kind] }} · {{ item.scheduled_date.strftime("%d.%m.%Y") }} · {{ item.duration_minutes }} мин</p>
-        <p>{{ item_statuses[item.status] }}</p>
+        <p>{{ badge(item.status, item_statuses[item.status]) }}</p>
         {% if item.equipment %}<p>Тренажёр {{ item.equipment.name }}</p>{% endif %}
         {% if plan.status == "active" and (can_edit or can_complete_items) and item.status == "scheduled"
               and item.equipment and item.equipment.condition == "available" %}
-          <a href="{{ url_for('equipment.book', equipment_id=item.equipment_id) }}">Забронировать тренажёр</a>
+          <a href="{{ url_for('equipment.book', equipment_id=item.equipment_id, item=item.id) }}">Забронировать тренажёр</a>
         {% endif %}
         {% if can_edit %}
           <a href="{{ url_for('plans.item_form', plan_id=plan.id, item_id=item.id) }}">Изменить назначение</a>

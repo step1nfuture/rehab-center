@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_status.html" import badge %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <h1>{{ title }}</h1>
@@ -12,7 +13,7 @@
 {% if plans %}
   <ul>
     {% for plan in plans %}
-      <li><a href="{{ url_for('plans.detail', plan_id=plan.id) }}">План от {{ plan.start_date.strftime("%d.%m.%Y") }}</a> · {{ status_labels[plan.status] }}</li>
+      <li><a href="{{ url_for('plans.detail', plan_id=plan.id) }}">План от {{ plan.start_date.strftime("%d.%m.%Y") }}</a> · {{ badge(plan.status, status_labels[plan.status]) }}</li>
     {% endfor %}
   </ul>
 {% else %}

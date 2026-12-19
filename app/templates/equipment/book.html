@@ -1,19 +1,51 @@
 {% extends "base.html" %}
+{% from "_status.html" import badge %}
 {% from "auth/_fields.html" import render_field %}
 {% block title %}Бронирование тренажёра{% endblock %}
 {% block content %}
 <h1>Бронирование: {{ equipment.name }}</h1>
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 {% if form and form.item_id.choices %}
-  <p>Укажите интервал на дату назначения по московскому времени (UTC+3).</p>
+  <p>Время московское (UTC+3). При подтверждении проверим, свободен ли тренажёр.</p>
   <form method="post">
     {{ form.hidden_tag() }}
     {{ render_field(form.item_id, "off") }}
-    {{ render_field(form.starts_at, "off") }}
-    {{ render_field(form.ends_at, "off") }}
+    <section class="schedule" aria-label="Расписание тренажёра">
+      <h2>Занятость на {{ schedule.day.strftime("%d.%m.%Y") }}</h2>
+      <p>Режим работы в этот день — {{ schedule.hours }}. «Свободно» означает, что на это время нет брони.</p>
+      <a href="{{ url_for('equipment.book', equipment_id=equipment.id, item=form.item_id.data) }}">Обновить расписание</a>
+      <div class="intervals">
+        {% for start, end, busy in schedule.intervals %}
+          <div>
+            {{ badge("busy", "Занято") if busy else badge("free", "Свободно") }}
+            <strong>{{ start.strftime("%H:%M") }}–{{ end.strftime("%H:%M") if end.date() == schedule.day else "24:00" }}</strong>
+          </div>
+        {% endfor %}
+      </div>
+      {% if schedule.suggestions %}
+        <div id="quick-times" hidden>
+          <h3>Выберите начало занятия · {{ schedule.duration }} мин</h3>
+          <div class="time-grid">
+            {% for start, end in schedule.suggestions %}
+              <button type="button" aria-pressed="false" data-start="{{ start.strftime('%Y-%m-%dT%H:%M') }}"
+                      data-end="{{ end.strftime('%Y-%m-%dT%H:%M') }}">{{ start.strftime('%H:%M') }}</button>
+            {% endfor %}
+          </div>
+        </div>
+      {% else %}
+        <p>В часы работы центра нет предстоящих интервалов на {{ schedule.duration }} мин.</p>
+      {% endif %}
+    </section>
+    <p>Можно указать время вручную в пределах даты назначения.</p>
+    <div class="booking-fields">
+      {{ render_field(form.starts_at, "off") }}
+      {{ render_field(form.ends_at, "off") }}
+    </div>
     <button type="submit">Забронировать</button>
   </form>
+  <script src="{{ url_for('static', filename='schedule.js') }}" defer></script>
 {% elif form %}
+  {% if current_user.role.name == "patient" %}{{ badge("required", "Требуется назначение врача") }}{% endif %}
   <p>У вас нет запланированных назначений на этом тренажёре.</p>
 {% endif %}
 <p><a href="{{ url_for('equipment.detail', equipment_id=equipment.id) }}">Вернуться к карточке</a></p>

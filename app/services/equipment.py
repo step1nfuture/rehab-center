@@ -1,4 +1,4 @@
-from datetime import time, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -30,7 +30,8 @@ class BookingDateMismatch(Exception):
 
 
 def eligible_items(equipment_id, user):
-    query = select(PlanItem.id, PlanItem.title, PlanItem.scheduled_date, RehabPlan.patient_id, Patient.full_name).join(
+    query = select(PlanItem.id, PlanItem.title, PlanItem.scheduled_date, PlanItem.duration_minutes,
+                   RehabPlan.patient_id, Patient.full_name).join(
         PlanItem.plan,
     ).join(RehabPlan.patient).where(
         PlanItem.equipment_id == equipment_id, PlanItem.status == "scheduled",
@@ -74,6 +75,58 @@ def save_equipment(equipment, actor_id, **values):
     return equipment_id
 
 
+def day_intervals(day, reservations):
+    """Split a Moscow day into free and occupied half-open intervals."""
+    midnight = datetime.combine(day, time.min, BOOKING_TIMEZONE)
+    limit = midnight + timedelta(days=1)
+    cursor = midnight
+    result = []
+    for start, end in sorted(reservations):
+        # SQLite returns the local wall time without tzinfo.
+        start = start.astimezone(BOOKING_TIMEZONE) if start.tzinfo else start.replace(tzinfo=BOOKING_TIMEZONE)
+        end = end.astimezone(BOOKING_TIMEZONE) if end.tzinfo else end.replace(tzinfo=BOOKING_TIMEZONE)
+        if end <= cursor or start >= limit:
+            continue
+        if start > cursor:
+            result.append((cursor, start, False))
+        elif result and result[-1][2]:
+            start = result.pop()[0]
+        cursor = min(end, limit)
+        result.append((max(midnight, start), cursor, True))
+    if cursor < limit:
+        result.append((cursor, limit, False))
+    return result
+
+
+def booking_schedule(equipment_id, day, duration):
+    start = datetime.combine(day, time.min, BOOKING_TIMEZONE)
+    end = start + timedelta(days=1)
+    reservations = db.session.execute(select(EquipmentBooking.starts_at, EquipmentBooking.ends_at).where(
+        EquipmentBooking.equipment_id == equipment_id,
+        EquipmentBooking.starts_at < end, EquipmentBooking.ends_at > start,
+    )).all()
+    intervals = day_intervals(day, reservations)
+    # Suggested times use the same opening hours as the Contacts page.
+    hours = (8, 20) if day.weekday() < 5 else (9, 15) if day.weekday() == 5 else None
+    suggestions = []
+    if hours:
+        opening, closing = (start.replace(hour=h) for h in hours)
+        now = datetime.now(BOOKING_TIMEZONE)
+        length = timedelta(minutes=duration)
+        for left, right, busy in intervals:
+            if busy:
+                continue
+            slot = max(left, opening)
+            if slot < now:
+                slot = now.replace(second=0, microsecond=0) + timedelta(minutes=1)
+                slot += timedelta(minutes=(-slot.minute) % 30)
+            while slot + length <= min(right, closing):
+                suggestions.append((slot, slot + length))
+                slot += timedelta(minutes=30)
+    return dict(day=day, intervals=intervals, suggestions=suggestions, duration=duration,
+                hours=f"{hours[0]:02d}:00–{hours[1]:02d}:00" if hours else "выходной")
+
+
 def create_booking(equipment_id, item_id, user, starts_at, ends_at):
     assignment = db.session.execute(eligible_items(equipment_id, user).where(PlanItem.id == item_id)
                                     .with_for_update(of=(RehabPlan, PlanItem))).one_or_none()
@@ -90,6 +143,13 @@ def create_booking(equipment_id, item_id, user, starts_at, ends_at):
         equipment_id=equipment_id, patient_id=assignment.patient_id, booked_by_id=user.id,
         starts_at=starts_at.replace(tzinfo=BOOKING_TIMEZONE), ends_at=ends_at.replace(tzinfo=BOOKING_TIMEZONE),
     )
+    # The equipment row is locked above. PostgreSQL also enforces exclusion at insert.
+    overlap = select(EquipmentBooking.id).where(
+        EquipmentBooking.equipment_id == equipment_id,
+        EquipmentBooking.starts_at < booking.ends_at, EquipmentBooking.ends_at > booking.starts_at,
+    )
+    if db.session.scalar(select(overlap.exists())):
+        raise BookingConflict("Тренажёр уже забронирован на это время. Выберите другой интервал.")
     db.session.add(booking)
     try:
         db.session.flush()

@@ -1,9 +1,10 @@
+{% from "_status.html" import badge %}
 {% if applications %}
   <ul>
     {% for application in applications %}
       <li>
         <a href="{{ url_for('plans.request_detail', request_id=application.id) }}">{{ application.patient.full_name }}</a>
-        <span>{{ request_status_labels[application.status] }}</span>
+        <span>{{ badge(application.status, request_status_labels[application.status]) }}</span>
         {% if application.plan %}
           <a href="{{ url_for('plans.detail', plan_id=application.plan.id) }}">Открыть план</a>
         {% elif application.status == "assigned" %}

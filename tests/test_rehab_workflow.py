@@ -79,6 +79,8 @@ def test_rehabilitation_workflow_from_patient_request_to_completed_plan():
     assert created.status_code == 303
     plan_url = created.location
     assert "В работе" in _body(patient.get(patient_requests))
+    assert "state-in_progress" in _body(patient.get(patient_requests))
+    assert "state-draft" in _body(therapist.get(plan_url))
     assert plan_url not in _body(patient.get("/plans/"))
 
     item_url = f"{plan_url}/items/new"
@@ -91,6 +93,8 @@ def test_rehabilitation_workflow_from_patient_request_to_completed_plan():
     assert plan_url in _body(patient.get("/plans/"))
     complete_item_url = f"{plan_url}/items/{item_id}/complete"
     assert complete_item_url in _body(patient.get(plan_url))
+    assert "state-active" in _body(patient.get("/plans/"))
+    assert "state-scheduled" in _body(patient.get(plan_url))
     assert _submit(patient, complete_item_url, plan_url).location == plan_url
     therapist_plan = _body(therapist.get(plan_url))
     assert title in therapist_plan and "Выполнено" in therapist_plan
@@ -103,6 +107,7 @@ def test_rehabilitation_workflow_from_patient_request_to_completed_plan():
     final_page = patient.get(plan_url)
     assert final_page.status_code == 200
     html = _body(final_page)
+    assert "state-completed" in html
     assert all(value in html for value in (goal, title, "Выполнено", "Повторения — 12", "Завершён"))
     assert comment not in html and complete_item_url not in html
     assert "Завершена" in _body(patient.get(patient_requests))

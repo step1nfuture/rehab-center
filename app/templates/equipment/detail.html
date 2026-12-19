@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% from "_status.html" import badge %}
+{% from "equipment/_availability.html" import availability %}
 {% block title %}{{ equipment.name }}{% endblock %}
 {% block content %}
 <h1>{{ equipment.name }}</h1>
@@ -7,14 +9,15 @@
   <dd>{{ equipment.equipment_type }}</dd>
   <dt>Инвентарный номер</dt>
   <dd>{{ equipment.inventory_number }}</dd>
-  <dt>Состояние</dt>
-  <dd>{{ states[equipment.condition] }}</dd>
+  <dt>Техническое состояние</dt>
+  <dd>{{ badge(equipment.condition, states[equipment.condition]) }}</dd>
   <dt>Дата ТО</dt>
   <dd>{{ equipment.maintenance_date.strftime("%d.%m.%Y") if equipment.maintenance_date else "—" }}</dd>
 </dl>
+{{ availability(equipment, assigned_ids) }}
 {% if current_user.role.name == "admin" %}
   <p><a href="{{ url_for('equipment.edit', equipment_id=equipment.id) }}">Изменить карточку</a></p>
-{% elif current_user.role.name in ("patient", "therapist") and equipment.condition == "available" %}
+{% elif equipment.condition == "available" and (current_user.role.name == "therapist" or (assigned_ids is not none and equipment.id in assigned_ids)) %}
   <p><a href="{{ url_for('equipment.book', equipment_id=equipment.id) }}">Забронировать</a></p>
 {% endif %}
 {% endblock %}

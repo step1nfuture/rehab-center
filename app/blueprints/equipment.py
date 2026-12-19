@@ -12,7 +12,7 @@ from app.services.access import role_required
 from app.services.audit import record_denial
 from app.services.equipment import (
     EQUIPMENT_STATES, BookingConflict, BookingDateMismatch, BookingUnavailable, cancel_booking,
-    create_booking, display_booking_time, eligible_items, own_bookings, save_equipment,
+    booking_schedule, create_booking, display_booking_time, eligible_items, own_bookings, save_equipment,
 )
 
 bp = Blueprint("equipment", __name__, url_prefix="/equipment")
@@ -59,18 +59,32 @@ def _equipment_or_404(equipment_id, *, lock=False):
     return equipment
 
 
+def _assigned_equipment(equipment_id=None):
+    if current_user.role.name != "patient":
+        return None
+    ids = select(Equipment.id).where(
+        Equipment.condition == "available",
+        eligible_items(Equipment.id, current_user).correlate(Equipment).exists(),
+    )
+    if equipment_id is not None:
+        ids = ids.where(Equipment.id == equipment_id)
+    return set(db.session.scalars(ids))
+
+
 @bp.get("/")
 @login_required
 def catalog():
     equipment = db.session.scalars(select(Equipment).order_by(Equipment.name, Equipment.id)).all()
-    return render_template("equipment/catalog.html", equipment=equipment, states=EQUIPMENT_STATES)
+    return render_template("equipment/catalog.html", equipment=equipment, states=EQUIPMENT_STATES,
+                           assigned_ids=_assigned_equipment())
 
 
 @bp.get("/<int(min=1,max=2147483647):equipment_id>")
 @login_required
 def detail(equipment_id):
     equipment = _equipment_or_404(equipment_id)
-    return render_template("equipment/detail.html", equipment=equipment, states=EQUIPMENT_STATES)
+    return render_template("equipment/detail.html", equipment=equipment, states=EQUIPMENT_STATES,
+                           assigned_ids=_assigned_equipment(equipment_id))
 
 
 @bp.route("/new", methods=["GET", "POST"])
@@ -99,11 +113,13 @@ def book(equipment_id):
         return render_template("equipment/book.html", equipment=equipment, form=None,
                                error="Тренажёр сейчас недоступен для бронирования."), 409
     appointments = db.session.execute(eligible_items(equipment_id, current_user)
-                                      .order_by(PlanItem.scheduled_date, PlanItem.id))
+                                      .order_by(PlanItem.scheduled_date, PlanItem.id)).all()
     form = BookingForm()
     form.item_id.choices = [
         (item.id, f"{item.scheduled_date:%d.%m.%Y} · {item.title} · {item.full_name}") for item in appointments
     ]
+    if request.method == "GET":
+        form.item_id.data = request.args.get("item", type=int)
     error, status = None, 200
     if form.validate_on_submit():
         try:
@@ -115,7 +131,13 @@ def book(equipment_id):
         else:
             flash("Тренажёр забронирован.", "success")
             return redirect(url_for("equipment.bookings"), code=303)
-    return render_template("equipment/book.html", equipment=equipment, form=form, error=error), status
+    schedule = None
+    if appointments:
+        selected = next((item for item in appointments if item.id == form.item_id.data), appointments[0])
+        form.item_id.data = selected.id
+        schedule = booking_schedule(equipment_id, selected.scheduled_date, selected.duration_minutes)
+    return render_template("equipment/book.html", equipment=equipment, form=form, schedule=schedule,
+                           error=error), status
 
 
 @bp.get("/bookings")

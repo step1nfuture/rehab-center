@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% from "_status.html" import badge %}
+{% from "equipment/_availability.html" import availability %}
 {% block title %}Тренажёры{% endblock %}
 {% block content %}
 <h1>Тренажёры</h1>
@@ -8,7 +10,13 @@
 {% if equipment %}
   <ul>
     {% for item in equipment %}
-      <li><a href="{{ url_for('equipment.detail', equipment_id=item.id) }}">{{ item.name }}</a> · {{ item.equipment_type }} · {{ states[item.condition] }}</li>
+      <li><a href="{{ url_for('equipment.detail', equipment_id=item.id) }}">{{ item.name }}</a> · {{ item.equipment_type }}
+        {% if assigned_ids is none or item.condition != "available" %}
+          · {{ badge(item.condition, states[item.condition]) }}
+        {% else %}
+          {{ availability(item, assigned_ids) }}
+        {% endif %}
+      </li>
     {% endfor %}
   </ul>
 {% else %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_status.html" import badge %}
 {% block title %}Учётные записи{% endblock %}
 {% block content %}
 <h1>Учётные записи</h1>
@@ -26,7 +27,7 @@
           {% endif %}
         </td>
         <td>{{ role_labels.get(user.role.name, user.role.name) }}</td>
-        <td>{{ "Активна" if user.is_active else "Заблокирована" }}</td>
+        <td>{{ badge("enabled", "Активна") if user.is_active else badge("blocked", "Заблокирована") }}</td>
         <td>
           <form method="post" action="{{ url_for('admin.set_role', user_id=user.id) }}">
             {{ form.csrf_token(id="role-csrf-" ~ user.id) }}

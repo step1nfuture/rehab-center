@@ -1,0 +1,10 @@
+{% from "_status.html" import badge %}
+{% macro availability(item, assigned_ids) %}
+  {% if assigned_ids is not none and item.condition == "available" %}
+    {% if item.id in assigned_ids %}
+      {{ badge("available", "Доступно для бронирования") }}
+    {% else %}
+      {{ badge("required", "Требуется назначение врача") }}
+    {% endif %}
+  {% endif %}
+{% endmacro %}

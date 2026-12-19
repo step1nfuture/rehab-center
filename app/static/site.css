@@ -126,3 +126,43 @@ header { border-top:4px solid #9a6b45 }
   .admin-users td p { margin:0 }
   .admin-users td p + form button { background:#f1ebf7; color:var(--ink) }
 }
+
+
+/* Подписи передают статус независимо от цвета. */
+.state {
+  display:inline-flex; align-items:center; gap:7px; vertical-align:middle;
+  max-width:100%; padding:5px 11px; border-radius:14px;
+  font-size:14px; font-weight:600; line-height:1.35;
+  color:#49475c; background:#eeedf3;
+}
+.state::before { content:""; flex:none; width:8px; height:8px; border-radius:50%; background:currentColor }
+.state-active,.state-in_progress,.state-assigned,.state-scheduled {
+  color:#184a86; background:#e2efff;
+}
+.state-completed,.state-enabled,.state-success,.state-available,.state-free {
+  color:#14563f; background:#dff5e9;
+}
+.state-submitted,.state-maintenance,.state-required {
+  color:#74400c; background:#ffefd2;
+}
+.state-blocked,.state-denied,.state-declined,.state-missed,.state-out_of_service,.state-busy {
+  color:#912039; background:#ffe5eb;
+}
+.state-cancelled { color:#653e7c; background:#f0e2fa }
+.equipment-catalog .state,.plans-list .state { margin:4px 0 }
+
+.equipment-book { max-width:860px }
+.equipment-book select { max-width:100% }
+.schedule { background:#faf8fc; border:1px solid var(--line); padding:clamp(12px,3vw,24px); border-radius:16px }
+.schedule h2 { margin:0 0 6px }
+.schedule h3 { font-size:17px; margin:22px 0 10px }
+.intervals,.time-grid,.booking-fields { display:grid; gap:10px }
+.intervals { margin-top:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)) }
+.intervals > div { background:white; border:1px solid var(--line); padding:12px; border-radius:12px; display:flex; flex-wrap:wrap; align-items:center; gap:8px; justify-content:space-between }
+.intervals strong { font-variant-numeric:tabular-nums }
+.time-grid { grid-template-columns:repeat(auto-fill,minmax(75px,1fr)) }
+.time-grid button { background:white; color:#14563f; border:1px solid #87bba6; padding:9px 5px }
+.time-grid button:hover { background:#dff5e9 }
+.time-grid button[aria-pressed=true] { background:#195842; color:white; border-color:#195842 }
+.booking-fields { grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr)); margin-bottom:18px }
+.booking-fields p { margin:0; min-width:0 }

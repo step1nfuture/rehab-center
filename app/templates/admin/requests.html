@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_status.html" import badge %}
 {% block title %}Заявки пациентов{% endblock %}
 {% block content %}
 <h1>Заявки пациентов</h1>
@@ -15,7 +16,7 @@
         <tr>
           <td>{{ application.patient.full_name }}</td>
           <td>{{ application.created_at.strftime("%d.%m.%Y") }}</td>
-          <td>{{ status_labels[application.status] }}</td>
+          <td>{{ badge(application.status, status_labels[application.status]) }}</td>
           <td>
             {% if application.therapist %}
               {{ application.therapist.specialist_name or application.therapist.username }}

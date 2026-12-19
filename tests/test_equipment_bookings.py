@@ -43,7 +43,6 @@ def test_catalog_booking_conflicts_availability_and_owner_access():
             patients.append(Patient(user=user, full_name=username, birth_date=date(1990, 1, 1)))
         db.session.add_all([staff, admin, *patients])
         db.session.commit()
-        postgres = db.engine.dialect.name == "postgresql"
 
     assert app.test_client().get("/equipment/").status_code == 302
     admin, admin_csrf = _login(app, "admin")
@@ -85,22 +84,41 @@ def test_catalog_booking_conflicts_availability_and_owner_access():
         "item_id": item_id, "starts_at": "2026-12-12T10:00", "ends_at": "2026-12-12T10:30",
         "csrf_token": patient_csrf,
     }
+    required = "Требуется назначение врача"
+    ready = "Доступно для бронирования"
+    for path in (url, "/equipment/"):
+        assert required in patient.get(path).text
+        assert required not in staff.get(path).text
+        assert required not in admin.get(path).text
+    assert booking_url not in patient.get(url).text
+    assert required in patient.get(booking_url).text
     assert "нет запланированных" in patient.get(booking_url).text
     assert patient.post(booking_url, data=data).status_code == 200
     assert staff.post(f"/plans/{plan_id}/publish", data={"csrf_token": staff_csrf}).status_code == 303
+    for path in (url, "/equipment/"):
+        assert ready in patient.get(path).text
+        assert required in other.get(path).text
+    assert booking_url in patient.get(url).text
+    assert booking_url not in other.get(url).text
     assert patient.post(booking_url, data={**data, "ends_at": data["starts_at"]}).status_code == 200
     wrong_day = patient.post(booking_url, data={**data, "starts_at": "2026-12-11T10:00"})
     assert "Интервал должен попадать на дату назначения" in wrong_day.get_data(as_text=True)
     assert other.post(booking_url, data={**data, "csrf_token": other_csrf}).status_code == 200
     assert patient.post(booking_url, data=data).location == "/equipment/bookings"
-    if postgres:
-        overlap = patient.post(booking_url, data={**data, "starts_at": "2026-12-12T10:15"})
-        assert overlap.status_code == 409 and "Тренажёр уже забронирован" in overlap.get_data(as_text=True)
+    schedule = patient.get(booking_url).text
+    assert "09:00–15:00" in schedule
+    assert "10:00–10:30" in schedule and "Занято" in schedule
+    assert "00:00–10:00" in schedule and "10:30–24:00" in schedule
+    assert "10:00–10:30" not in other.get(booking_url).text
+    overlap = patient.post(booking_url, data={**data, "starts_at": "2026-12-12T10:15"})
+    assert "10:00–10:30" in overlap.text
+    assert overlap.status_code == 409 and "Тренажёр уже забронирован" in overlap.get_data(as_text=True)
     adjacent = staff.post(booking_url, data={
         **data, "starts_at": "2026-12-12T10:30", "ends_at": "2026-12-12T11:00",
         "csrf_token": staff_csrf,
     })
     assert adjacent.location == "/equipment/bookings"
+    assert "10:00–11:00" in patient.get(booking_url).text
 
     with app.app_context():
         bookings = db.session.scalars(select(EquipmentBooking).order_by(EquipmentBooking.starts_at)).all()
@@ -119,9 +137,14 @@ def test_catalog_booking_conflicts_availability_and_owner_access():
     assert patient.post(cancel_patient).status_code == 400
     assert patient.post(cancel_patient, data={"csrf_token": patient_csrf}).location == "/equipment/bookings"
 
+    assert "10:30–11:00" in patient.get(booking_url).text
+    assert "00:00–10:30" in patient.get(booking_url).text
     assert admin.post(f"{url}/edit", data={
         **equipment_data, "condition": "maintenance", "csrf_token": admin_csrf,
     }).location == url
+    for path in (url, "/equipment/"):
+        page = patient.get(path).text
+        assert "На обслуживании" in page and ready not in page and required not in page
     blocked = patient.post(booking_url, data=data)
     assert blocked.status_code == 409 and "недоступен для бронирования" in blocked.get_data(as_text=True)
 
@@ -137,3 +160,23 @@ def test_catalog_booking_conflicts_availability_and_owner_access():
             ("equipment_booking.cancelled", patient_booking_id, patient_user_id),
         } <= audit
         assert any(event.action == "equipment.condition_changed" and event.target_id == equipment_id for event in events)
+
+
+def test_moscow_intervals_clip_merge_and_keep_short_gaps():
+    from datetime import datetime, timedelta, timezone
+    from app.services.equipment import BOOKING_TIMEZONE, day_intervals
+
+    morning = datetime(2026, 12, 12, tzinfo=BOOKING_TIMEZONE)
+    def stamp(minutes):
+        return (morning + timedelta(minutes=minutes)).astimezone(timezone.utc)
+
+    intervals = day_intervals(morning.date(), [
+        (stamp(600), stamp(630)), (stamp(-10), stamp(20)), (stamp(615), stamp(645)),
+        (stamp(646), stamp(1500)),
+    ])
+    assert intervals == [
+        (stamp(0), stamp(20), True), (stamp(20), stamp(600), False),
+        (stamp(600), stamp(645), True), (stamp(645), stamp(646), False),
+        (stamp(646), stamp(1440), True),
+    ]
+    assert day_intervals(morning.date(), []) == [(stamp(0), stamp(1440), False)]

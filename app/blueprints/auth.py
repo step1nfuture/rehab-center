@@ -50,6 +50,15 @@ class LoginForm(FlaskForm):
     ])
 
 
+def _phone(value):
+    if not value or not value.strip():
+        return ""
+    digits = re.sub(r"[ ()\u00a0\u202f-]", "", value.strip())
+    if re.fullmatch(r"(?:\+7|7|8)?[3489][0-9]{9}", digits):
+        return "+7" + digits[-10:]
+    return value.strip()
+
+
 class RegistrationForm(LoginForm):
     username = StringField("Логин", filters=[_username], validators=[
         DataRequired(message="Введите логин."),
@@ -60,13 +69,14 @@ class RegistrationForm(LoginForm):
         Length(max=255, message="Максимум 255 символов."),
         Regexp(r"\A[^\W\d_]+(?:[ '’\-][^\W\d_]+)+\Z", message="Введите имя и фамилию буквами; допускаются пробел, дефис и апостроф."),
     ])
-    phone = StringField("Телефон (необязательно)", filters=[_clean], validators=[
-        Optional(), Regexp(r"\A\+?[0-9]{7,15}\Z", message="Введите от 7 до 15 цифр, можно начать с +."),
-    ], render_kw={"type": "tel", "inputmode": "tel", "pattern": r"\+?[0-9]{7,15}", "maxlength": 16, "data-phone": "true"})
+    phone = StringField("Телефон (необязательно)", filters=[_phone], validators=[
+        Optional(), Regexp(r"\A\+7[3489][0-9]{9}\Z", message="Введите 10 цифр без кода страны или номер с +7, 7 или 8."),
+    ], render_kw={"type": "tel", "inputmode": "tel", "placeholder": "+7 (999) 123-45-67",
+                  "aria-describedby": "phone-hint", "data-phone": "true"})
     birth_date = DateField("Дата рождения", validators=[DataRequired(message="Введите дату рождения.")])
     password = PasswordField("Пароль", validators=[
         DataRequired(message="Введите пароль."),
-        Length(min=12, message="Введите не менее 12 символов."), _bcrypt_length, _password_complexity,
+        _password_complexity,
     ])
     password_repeat = PasswordField("Повторите пароль", validators=[
         DataRequired(message="Повторите пароль."),

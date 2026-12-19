@@ -24,7 +24,7 @@ def test_patient_registration_login_and_logout():
         db.create_all()
 
     client = app.test_client()
-    password = "Example-test-password1!"
+    password = "abcdefg1"
     patient = {
         "username": "Patient.1",
         "full_name": "Тестовый Пациент",
@@ -36,8 +36,10 @@ def test_patient_registration_login_and_logout():
     assert client.get("/auth/account").status_code == 302
     assert client.post("/auth/register", data=patient).status_code == 400
     patient["csrf_token"] = _csrf(client.get("/auth/register"))
-    weak = {**patient, "password": "all-lowercase", "password_repeat": "all-lowercase"}
-    assert "специальный символ" in client.post("/auth/register", data=weak).get_data(as_text=True)
+    for value, error in (("abcdef1", "не менее 8"), ("abcdefgh", "одну цифру"),
+                         ("12345678", "одну букву"), ("я" * 36 + "1", "72 байт")):
+        weak = {**patient, "password": value, "password_repeat": value}
+        assert error in client.post("/auth/register", data=weak).get_data(as_text=True)
     assert client.post("/auth/register", data=patient).location == "/auth/login?registered=1"
     duplicate = client.post("/auth/register", data=patient)
     assert "Этот логин уже занят" in duplicate.get_data(as_text=True)

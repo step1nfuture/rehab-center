@@ -45,7 +45,7 @@ def _login(app, username):
 def test_admin_panel_guards_accounts_and_revokes_sessions():
     app = _app()
     weak = app.test_cli_runner().invoke(args=["create-admin", "bad-admin"], input="weak-password\nweak-password\n")
-    assert weak.exit_code != 0 and "специальный символ" in weak.output and "weak-password" not in weak.output
+    assert weak.exit_code != 0 and "одну букву и одну цифру" in weak.output and "weak-password" not in weak.output
     _create_staff(app, "admin-one", "admin")
     _create_staff(app, "staff-one", "therapist")
     with app.app_context():

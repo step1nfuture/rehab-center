@@ -101,3 +101,8 @@ header { border-top:4px solid #9a6b45 }
 .prices h2 { flex:1 1 270px; font-size:18px }
 .prices strong { margin:0; min-width:85px; text-align:right }
 @media(max-width:740px) { .directory form { width:100% } }
+
+.auth-register p:has(#phone) { margin-bottom:4px }
+#phone-hint { display:block; color:#625a70 }
+.auth-register input#phone[aria-invalid=true] { border-color:#a32b31 }
+.auth-register form:has(#phone[aria-invalid=true]) #phone-hint { color:#a32b31 }

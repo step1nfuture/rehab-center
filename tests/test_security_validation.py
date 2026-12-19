@@ -9,7 +9,7 @@ from app.models import AuditLog, Patient, Session, User
 from app.services.auth import register_patient
 
 PASSWORD = "Example-password1!"
-NEW_PASSWORD = "Another-password2!"
+NEW_PASSWORD = "пароль12"
 
 
 def make_app():
@@ -41,7 +41,8 @@ def test_phone_name_and_xss_validation_and_encryption():
         "password": PASSWORD, "password_repeat": PASSWORD, "phone": "+79990000000",
         "csrf_token": csrf(client.get("/auth/register")),
     }
-    for bad in ({"phone": "123456ABC"}, {"phone": "+123"}, {"full_name": "Иванов 123"},
+    for bad in ({"phone": "95659595956"}, {"phone": "+799900000001"},
+                {"phone": "++79990000000"}, {"phone": "123456ABC"}, {"phone": "+123"}, {"full_name": "Иванов 123"},
                 {"full_name": "<script>alert(1)</script>"}, {"birth_date": "2099-01-01"},
                 {"birth_date": "not-a-date"}):
         page = client.post("/auth/register", data={**registration, **bad})
@@ -91,3 +92,14 @@ def test_audit_role_gate_malformed_routes_password_reset_and_session_revocation(
         assert not bcrypt.check_password_hash(user.password_hash, PASSWORD)
         assert db.session.scalar(select(Session.id).where(Session.user_id == uid, Session.revoked_at.is_not(None)))
         assert db.session.scalar(select(AuditLog.id).where(AuditLog.action == "user.password_reset", AuditLog.target_id == uid))
+
+
+def test_registration_phone_formats():
+    from app.blueprints.auth import RegistrationForm
+
+    app = make_app()
+    for raw in ("9991234567", "89991234567", "79991234567", "+7 (999) 123-45-67", ""):
+        with app.test_request_context(method="POST", data={"phone": raw}):
+            form = RegistrationForm()
+            assert form.phone.validate(form)
+            assert form.phone.data == ("+79991234567" if raw else "")

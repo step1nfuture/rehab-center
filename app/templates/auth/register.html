@@ -8,8 +8,10 @@
   {{ render_field(form.full_name, "name") }}
   {{ render_field(form.birth_date, "bday") }}
   {{ render_field(form.phone, "tel") }}
+  <small id="phone-hint" aria-live="polite">10 цифр без кода страны или номер с +7, 7 или 8</small>
   {{ render_field(form.username, "username") }}
   {{ render_field(form.password, "new-password") }}
+  <small>Не менее 8 символов, включая буквы и цифры.</small>
   {{ render_field(form.password_repeat, "new-password") }}
   <button type="submit">Зарегистрироваться</button>
 </form>

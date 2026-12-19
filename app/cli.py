@@ -62,8 +62,6 @@ def _create_staff(role, username):
     if db.session.scalar(query) is not None:
         raise click.ClickException("Этот логин уже занят.")
     password = click.prompt("Пароль", hide_input=True, confirmation_prompt="Повторите пароль")
-    if len(password) < 12 or len(password.encode("utf-8")) > 72:
-        raise click.ClickException("Пароль должен содержать не менее 12 символов и занимать до 72 байт UTF-8.")
     error = password_complexity_error(password)
     if error:
         raise click.ClickException(error)

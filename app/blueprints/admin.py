@@ -4,7 +4,7 @@ from flask_wtf import FlaskForm
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import defer, joinedload
 from wtforms import DateField, PasswordField, SelectField
-from wtforms.validators import DataRequired, EqualTo, InputRequired, Length, Optional, ValidationError
+from wtforms.validators import DataRequired, EqualTo, InputRequired, Optional, ValidationError
 
 from app import db
 from app.models import Equipment, Patient, RehabPlan, RehabRequest, User
@@ -29,12 +29,10 @@ class AccountStatusForm(FlaskForm):
 
 
 class PasswordResetForm(FlaskForm):
-    password = PasswordField("Новый пароль", validators=[DataRequired(), Length(min=12, max=72)])
+    password = PasswordField("Новый пароль", validators=[DataRequired()])
     password_repeat = PasswordField("Повторите пароль", validators=[DataRequired(), EqualTo("password", message="Пароли должны совпадать.")])
 
     def validate_password(self, field):
-        if len(field.data.encode("utf-8")) > 72:
-            raise ValidationError("Пароль должен занимать не более 72 байт в UTF-8.")
         error = password_complexity_error(field.data)
         if error:
             raise ValidationError(error)

@@ -1,5 +1,5 @@
 import re
-from datetime import date
+from datetime import date, timedelta
 
 from cryptography.fernet import Fernet
 from flask_migrate import upgrade
@@ -62,7 +62,7 @@ def test_catalog_booking_conflicts_availability_and_owner_access():
     assert "Велотренажёр" in patient.get("/equipment/").get_data(as_text=True)
     assert "01.12.2026" in admin.get(url).get_data(as_text=True)
 
-    day = date(2026, 12, 12)
+    day = date.today() + timedelta(days=(5-date.today().weekday()) % 7 + 7)
     with app.app_context():
         equipment = db.session.execute(select(Equipment)).scalar_one()
         equipment_id = equipment.id
@@ -73,15 +73,18 @@ def test_catalog_booking_conflicts_availability_and_owner_access():
                          goal="Тест", start_date=day, end_date=day)
         item = PlanItem(plan=plan, kind="exercise", title="Тест", scheduled_date=day, duration_minutes=30,
                         equipment=equipment)
-        db.session.add(item)
+        second = PlanItem(plan=plan, kind="exercise", title="Второе назначение", scheduled_date=day,
+                          duration_minutes=30, equipment=equipment)
+        db.session.add_all([item, second])
         db.session.flush()
         plan_id = plan.id
         item_id, patient_user_id, staff_id = item.id, user.id, therapist.id
+        second_id = second.id
         db.session.commit()
 
     booking_url = f"{url}/book"
     data = {
-        "item_id": item_id, "starts_at": "2026-12-12T10:00", "ends_at": "2026-12-12T10:30",
+        "item_id": item_id, "starts_at": f"{day.isoformat()}T10:00", "ends_at": f"{day.isoformat()}T10:30",
         "csrf_token": patient_csrf,
     }
     required = "Требуется назначение врача"
@@ -101,20 +104,23 @@ def test_catalog_booking_conflicts_availability_and_owner_access():
     assert booking_url in patient.get(url).text
     assert booking_url not in other.get(url).text
     assert patient.post(booking_url, data={**data, "ends_at": data["starts_at"]}).status_code == 200
-    wrong_day = patient.post(booking_url, data={**data, "starts_at": "2026-12-11T10:00"})
+    wrong_day = patient.post(booking_url, data={**data, "starts_at": f"{(day-timedelta(days=1)).isoformat()}T10:00"})
     assert "Интервал должен попадать на дату назначения" in wrong_day.get_data(as_text=True)
     assert other.post(booking_url, data={**data, "csrf_token": other_csrf}).status_code == 200
     assert patient.post(booking_url, data=data).location == "/equipment/bookings"
+    assert patient.post(booking_url, data=data).status_code == 409
+    assert "Длительность" in patient.post(booking_url, data={**data, "ends_at": f"{day.isoformat()}T11:00"}).text
+    assert "часы работы" in patient.post(booking_url, data={**data, "starts_at": f"{day.isoformat()}T07:00", "ends_at": f"{day.isoformat()}T07:30"}).text
     schedule = patient.get(booking_url).text
     assert "09:00–15:00" in schedule
     assert "10:00–10:30" in schedule and "Занято" in schedule
     assert "00:00–10:00" in schedule and "10:30–24:00" in schedule
     assert "10:00–10:30" not in other.get(booking_url).text
-    overlap = patient.post(booking_url, data={**data, "starts_at": "2026-12-12T10:15"})
+    overlap = patient.post(booking_url, data={**data, "item_id": second_id, "starts_at": f"{day.isoformat()}T10:15", "ends_at": f"{day.isoformat()}T10:45"})
     assert "10:00–10:30" in overlap.text
     assert overlap.status_code == 409 and "Тренажёр уже забронирован" in overlap.get_data(as_text=True)
     adjacent = staff.post(booking_url, data={
-        **data, "starts_at": "2026-12-12T10:30", "ends_at": "2026-12-12T11:00",
+        **data, "item_id": second_id, "starts_at": f"{day.isoformat()}T10:30", "ends_at": f"{day.isoformat()}T11:00",
         "csrf_token": staff_csrf,
     })
     assert adjacent.location == "/equipment/bookings"
@@ -131,7 +137,7 @@ def test_catalog_booking_conflicts_availability_and_owner_access():
     cancel_patient = f"/equipment/bookings/{patient_booking_id}/cancel"
     cancel_staff = f"/equipment/bookings/{staff_booking_id}/cancel"
     page = patient.get("/equipment/bookings").get_data(as_text=True)
-    assert cancel_patient in page and cancel_staff not in page and "12.12.2026 10:00" in page
+    assert cancel_patient in page and cancel_staff not in page and f"{day:%d.%m.%Y} 10:00" in page
     assert staff.post(cancel_patient, data={"csrf_token": staff_csrf}).status_code == 404
     assert other.post(cancel_patient, data={"csrf_token": other_csrf}).status_code == 404
     assert patient.post(cancel_patient).status_code == 400

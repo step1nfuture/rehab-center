@@ -28,11 +28,17 @@
       <p>Для публикации добавьте назначение.</p>
     {% endif %}
   {% else %}
+  {% if not items|selectattr('status', 'equalto', 'scheduled')|list %}
   <form method="post" action="{{ url_for('plans.finish_plan', plan_id=plan.id) }}">
     {{ action_form.csrf_token(id="finish-plan-csrf") }}
     <button type="submit">Завершить план</button>
   </form>
+  {% else %}<p>Для завершения плана закройте все назначения.</p>{% endif %}
   {% endif %}
+  <form method="post" action="{{ url_for('plans.cancel', plan_id=plan.id) }}">
+    {{ action_form.csrf_token(id="cancel-plan-csrf") }}
+    <button type="submit">Отменить план и будущие брони</button>
+  </form>
 {% endif %}
 <h2>Назначения</h2>
 {% set relevant = items | rejectattr('status', 'equalto', 'cancelled') | list %}
@@ -57,17 +63,24 @@
         <p>{{ badge(item.status, item_statuses[item.status]) }}</p>
         {% if item.equipment %}<p>Тренажёр {{ item.equipment.name }}</p>{% endif %}
         {% if plan.status == "active" and (can_edit or can_complete_items) and item.status == "scheduled"
-              and item.equipment and item.equipment.condition == "available" %}
+              and item.scheduled_date >= today and item.equipment and item.equipment.condition == "available" %}
           <a href="{{ url_for('equipment.book', equipment_id=item.equipment_id, item=item.id) }}">Забронировать тренажёр</a>
         {% endif %}
-        {% if can_edit %}
+        {% if can_edit and item.status == "scheduled" %}
           <a href="{{ url_for('plans.item_form', plan_id=plan.id, item_id=item.id) }}">Изменить назначение</a>
           <form method="post" action="{{ url_for('plans.remove_item', plan_id=plan.id, item_id=item.id) }}">
             {{ action_form.csrf_token(id="delete-csrf-" ~ item.id) }}
             <button type="submit">Удалить назначение</button>
           </form>
+          {% if plan.status == "active" %}
+          <form method="post" action="{{ url_for('plans.change_item_status', plan_id=plan.id, item_id=item.id) }}">
+            {{ action_form.csrf_token(id="status-csrf-" ~ item.id) }}
+            {% if item.scheduled_date <= today %}<button name="status" value="missed">Отметить пропущенным</button>{% endif %}
+            <button name="status" value="cancelled">Отменить назначение</button>
+          </form>
+          {% endif %}
         {% endif %}
-        {% if can_complete_items and item.status == "scheduled" %}
+        {% if can_complete_items and item.status == "scheduled" and item.scheduled_date <= today %}
           <form method="post" action="{{ url_for('plans.mark_item_complete', plan_id=plan.id, item_id=item.id) }}">
             {{ action_form.csrf_token(id="complete-csrf-" ~ item.id) }}
             <button type="submit">Отметить выполненным</button>

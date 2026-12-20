@@ -3,6 +3,13 @@
 {% block title %}Заявки пациентов{% endblock %}
 {% block content %}
 <h1>Заявки пациентов</h1>
+<form method="get">
+  <label for="status">Статус</label>
+  <select name="status" id="status"><option value="">Все</option>
+    {% for value, label in status_labels.items() %}<option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <button>Показать</button>
+</form>
 {% for category, message in get_flashed_messages(with_categories=true) %}
   <p role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
 {% endfor %}
@@ -20,16 +27,24 @@
           <td>
             {% if application.therapist %}
               {{ application.therapist.specialist_name or application.therapist.username }}
-            {% elif application.status == "submitted" and form.therapist_id.choices %}
+            {% endif %}
+            {% set replace = application.therapist and application.status in ('assigned', 'in_progress') and (not application.therapist.is_active or application.therapist.role.name != 'therapist') %}
+            {% if (application.status == "submitted" or replace) and form.therapist_id.choices %}
               <form method="post" action="{{ url_for('admin.assign_request', request_id=application.id) }}">
                 {{ form.csrf_token(id="csrf-token-" ~ application.id) }}
                 {{ form.therapist_id(id="therapist-" ~ application.id, aria_label="Реабилитолог") }}
-                <button type="submit">Назначить</button>
+                <button type="submit">{{ "Переназначить" if replace else "Назначить" }}</button>
               </form>
             {% elif application.status == "submitted" %}
               Нет активных реабилитологов.
-            {% else %}
+            {% elif not application.therapist %}
               —
+            {% endif %}
+            {% if application.status in ('submitted', 'assigned') %}
+              <form method="post" action="{{ url_for('admin.decline_request', request_id=application.id) }}">
+                {{ form.csrf_token(id="decline-csrf-" ~ application.id) }}
+                <button>Отклонить заявку</button>
+              </form>
             {% endif %}
           </td>
         </tr>
@@ -39,4 +54,5 @@
 {% else %}
   <p>Заявок пока нет.</p>
 {% endif %}
+{% include "admin/_pagination.html" %}
 {% endblock %}

@@ -6,7 +6,7 @@
 <h1>Бронирование: {{ equipment.name }}</h1>
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 {% if form and form.item_id.choices %}
-  <p>Время московское (UTC+3). При подтверждении проверим, свободен ли тренажёр.</p>
+  <p>Время московское (UTC+3). Одно назначение — одна бронь; разные назначения можно бронировать без пересечения по времени.</p>
   <form method="post">
     {{ form.hidden_tag() }}
     {{ render_field(form.item_id, "off") }}
@@ -36,7 +36,7 @@
         <p>В часы работы центра нет предстоящих интервалов на {{ schedule.duration }} мин.</p>
       {% endif %}
     </section>
-    <p>Можно указать время вручную в пределах даты назначения.</p>
+    <p>Можно указать время вручную в часы работы центра. Длительность должна совпадать с назначением.</p>
     <div class="booking-fields">
       {{ render_field(form.starts_at, "off") }}
       {{ render_field(form.ends_at, "off") }}

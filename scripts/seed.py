@@ -249,11 +249,16 @@ def occupied_slots(catalog):
 
 def reserve_slot(equipment_ids, item, occupied, rng):
     day = item["scheduled_date"]
+    if day.weekday() == 6:
+        return None
+    closing = 15 if day.weekday() == 5 else 20
     slots = [(equipment_id, slot) for equipment_id in equipment_ids for slot in range(SLOTS_PER_DAY)]
     rng.shuffle(slots)
     for equipment_id, slot in slots:
         starts = timestamp(day, 9) + SLOT_LENGTH * slot
         ends = starts + timedelta(minutes=item["duration_minutes"])
+        if ends > timestamp(day, closing):
+            continue
         intervals = occupied[equipment_id, day]
         if all(starts >= other_end or ends <= other_start for other_start, other_end in intervals):
             intervals.append((starts, ends))
@@ -316,11 +321,15 @@ def insert_cases(cases, patient_role_id, seed):
                         skipped += 1
                     else:
                         item["equipment_id"] = slot["equipment_id"]
-                        bookings.append({**slot, "patient_id": patient_id, "booked_by_id": plan["rehabilitologist_id"]})
+                        bookings.append({**slot, "patient_id": patient_id, "booked_by_id": plan["rehabilitologist_id"],
+                                         "_item_index": len(items)})
             items.append({**item, "plan_id": plan_id})
         progress.extend({**record, "plan_id": plan_id} for record in case_progress)
 
-    insert_rows(PlanItem, items)
+    if items:
+        item_ids = list(db.session.scalars(sa.insert(PlanItem).returning(PlanItem.id, sort_by_parameter_order=True), items))
+        for booking in bookings:
+            booking["plan_item_id"] = item_ids[booking.pop("_item_index")]
     insert_rows(ProgressRecord, progress)
     return skipped + insert_bookings(bookings)
 

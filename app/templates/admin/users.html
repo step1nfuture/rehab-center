@@ -3,6 +3,11 @@
 {% block title %}Учётные записи{% endblock %}
 {% block content %}
 <h1>Учётные записи</h1>
+<form method="get">
+  <label for="q">Поиск по логину</label>
+  <input id="q" name="q" value="{{ filters.q }}" maxlength="150">
+  <button>Найти</button>
+</form>
 <p><a href="{{ url_for('admin.dashboard') }}">Панель администратора</a></p>
 {% for category, message in get_flashed_messages(with_categories=true) %}
   <p role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
@@ -53,4 +58,5 @@
     {% endfor %}
   </tbody>
 </table>
+{% include "admin/_pagination.html" %}
 {% endblock %}

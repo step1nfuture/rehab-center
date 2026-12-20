@@ -1,5 +1,6 @@
 import json
 import math
+from datetime import datetime
 
 from flask import Blueprint, abort, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
@@ -13,14 +14,21 @@ from app import db
 from app.models import Equipment, Patient, PlanItem, RehabPlan, RehabRequest
 from app.services.access import role_required
 from app.services.audit import record_denial, record_event
+from app.services.equipment import BOOKING_TIMEZONE
 from app.services.rehab_plans import (
-    OPEN_PLAN_STATUSES, add_progress, assigned_request, complete_item, complete_plan, create_draft,
+    OPEN_PLAN_STATUSES, LegacyBookingConflict, add_progress, assigned_request, complete_item, complete_plan, create_draft,
     dates_fit_items, delete_item, editable_plan, patient_plan_scope, plan_for_request, plan_items,
-    plan_progress, publish_plan, save_item, update_plan,
+    plan_progress, publish_plan, save_item, update_plan, cancel_plan, set_item_status,
 )
 from app.services.rehab_requests import REQUEST_STATUS_LABELS, requests_for_therapist
 
 bp = Blueprint("plans", __name__, url_prefix="/plans")
+
+
+@bp.errorhandler(LegacyBookingConflict)
+def legacy_booking_conflict(error):
+    db.session.rollback()
+    return render_template("error.html", code=409, message=str(error)), 409
 
 STATUS_LABELS = {
     "draft": "Черновик",
@@ -238,6 +246,8 @@ def edit(plan_id):
 def item_form(plan_id, item_id=None):
     plan = _editable_plan_or_404(plan_id)
     item = _item_or_404(plan_id, item_id) if item_id is not None else None
+    if item is not None and item.status != "scheduled":
+        abort(409, description="Закрытое назначение нельзя изменять.")
     form = PlanItemForm(plan, obj=item)
     if request.method == "GET" and item is not None:
         form.equipment_id.data = item.equipment_id or 0
@@ -256,6 +266,8 @@ def item_form(plan_id, item_id=None):
 def remove_item(plan_id, item_id):
     _editable_plan_or_404(plan_id)
     item = _item_or_404(plan_id, item_id)
+    if item.status != "scheduled":
+        abort(409, description="Закрытое назначение нельзя удалить.")
     if not PlanActionForm().validate_on_submit():
         abort(400)
     delete_item(item, current_user.id)
@@ -278,6 +290,8 @@ def mark_item_complete(plan_id, item_id):
     if item.status != "scheduled":
         record_denial("plan_item", item.id)
         abort(409, description="Отметить выполненным можно только запланированное назначение.")
+    if item.scheduled_date > datetime.now(BOOKING_TIMEZONE).date():
+        abort(409, description="Нельзя выполнить назначение раньше назначенной даты.")
     complete_item(plan, item, current_user.id)
     return redirect(url_for("plans.detail", plan_id=plan_id), code=303)
 
@@ -320,7 +334,35 @@ def finish_plan(plan_id):
     plan = _active_plan(plan_id)
     if not PlanActionForm().validate_on_submit():
         abort(400)
+    if db.session.scalar(select(plan_items(plan_id).where(PlanItem.status == "scheduled").exists())):
+        abort(409, description="Сначала закройте все запланированные назначения.")
     complete_plan(plan, current_user.id)
+    return redirect(url_for("plans.detail", plan_id=plan_id), code=303)
+
+
+@bp.post("/<int(min=1,max=2147483647):plan_id>/cancel")
+@role_required("therapist")
+def cancel(plan_id):
+    plan = _editable_plan_or_404(plan_id)
+    if not PlanActionForm().validate_on_submit():
+        abort(400)
+    cancel_plan(plan, current_user.id)
+    return redirect(url_for("plans.detail", plan_id=plan_id), code=303)
+
+
+@bp.post("/<int(min=1,max=2147483647):plan_id>/items/<int(min=1,max=2147483647):item_id>/status")
+@role_required("therapist")
+def change_item_status(plan_id, item_id):
+    _active_plan(plan_id)
+    item = _item_or_404(plan_id, item_id)
+    if not PlanActionForm().validate_on_submit():
+        abort(400)
+    status = request.form.get("status")
+    if item.status != "scheduled" or status not in {"missed", "cancelled"}:
+        abort(409)
+    if status == "missed" and item.scheduled_date > datetime.now(BOOKING_TIMEZONE).date():
+        abort(409, description="Дата назначения ещё не наступила.")
+    set_item_status(item, current_user.id, status)
     return redirect(url_for("plans.detail", plan_id=plan_id), code=303)
 
 
@@ -345,6 +387,7 @@ def detail(plan_id):
         item_kinds=ITEM_KINDS, item_statuses=ITEM_STATUSES, can_edit=can_edit,
         can_complete_items=can_complete_items, progress=progress, show_comments=assigned_therapist,
         action_form=PlanActionForm() if can_edit or can_complete_items else None,
+        today=datetime.now(BOOKING_TIMEZONE).date(),
     )
     record_event("rehab_plan.viewed", actor_id=current_user.id, target_type="rehab_plan", target_id=plan.id)
     db.session.commit()

@@ -1,13 +1,19 @@
-from sqlalchemy import select
+from datetime import datetime, time, timedelta, timezone
+
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import defer, load_only
 
 from app import db
-from app.models import Patient, PlanItem, ProgressRecord, RehabPlan, RehabRequest
+from app.models import EquipmentBooking, Patient, PlanItem, ProgressRecord, RehabPlan, RehabRequest
 from app.services.audit import record_event
 
 
 OPEN_PLAN_STATUSES = frozenset({"draft", "active"})
+
+
+class LegacyBookingConflict(Exception):
+    pass
 
 
 def assigned_request(request_id, therapist_id, *, lock=False):
@@ -80,12 +86,30 @@ def update_plan(plan, therapist_id, *, start_date, end_date, goal):
     db.session.commit()
 
 
+def cancel_item_bookings(item, actor_id, *, detach=False):
+    tz = timezone(timedelta(hours=3))
+    start = datetime.combine(item.scheduled_date, time.min, tz)
+    legacy = (EquipmentBooking.plan_item_id.is_(None)) & (EquipmentBooking.patient_id == item.plan.patient_id) & (EquipmentBooking.equipment_id == item.equipment_id) & (EquipmentBooking.starts_at >= start) & (EquipmentBooking.starts_at < start + timedelta(days=1))
+    rows = db.session.scalars(select(EquipmentBooking).where(or_(EquipmentBooking.plan_item_id == item.id, legacy)).with_for_update()).all()
+    for booking in rows:
+        begins = booking.starts_at.astimezone(tz) if booking.starts_at.tzinfo else booking.starts_at.replace(tzinfo=tz)
+        if begins > datetime.now(tz):
+            if booking.plan_item_id is None:
+                raise LegacyBookingConflict("Есть старая бронь без однозначной связи с назначением. Сначала отмените её в списке бронирований владельца.")
+            record_event("equipment_booking.cancelled", actor_id=actor_id, target_type="equipment_booking", target_id=booking.id)
+            db.session.delete(booking)
+        elif detach:
+            booking.plan_item_id = None
+
+
 def save_item(plan, item, therapist_id, *, title, kind, scheduled_date, duration_minutes, equipment_id):
     action = "plan_item.updated"
     if item is None:
         item = PlanItem(plan_id=plan.id)
         db.session.add(item)
         action = "plan_item.created"
+    elif (item.scheduled_date, item.duration_minutes, item.equipment_id) != (scheduled_date, duration_minutes, equipment_id):
+        cancel_item_bookings(item, therapist_id, detach=True)
     item.title = title
     item.kind = kind
     item.scheduled_date = scheduled_date
@@ -97,6 +121,8 @@ def save_item(plan, item, therapist_id, *, title, kind, scheduled_date, duration
 
 
 def delete_item(item, therapist_id):
+    cancel_item_bookings(item, therapist_id, detach=True)
+    db.session.flush()
     record_event("plan_item.deleted", actor_id=therapist_id, target_type="plan_item", target_id=item.id)
     db.session.delete(item)
     db.session.commit()
@@ -118,6 +144,7 @@ def publish_plan(plan, therapist_id):
 
 
 def complete_item(plan, item, patient_user_id):
+    cancel_item_bookings(item, patient_user_id)
     item.status = "completed"
     record_event("plan_item.completed", actor_id=patient_user_id, target_type="plan_item", target_id=item.id)
     db.session.commit()
@@ -129,6 +156,25 @@ def add_progress(plan, therapist_id, *, metrics, comment):
     db.session.flush()
     record_event("progress_record.created", actor_id=therapist_id,
                  target_type="progress_record", target_id=progress.id)
+    db.session.commit()
+
+
+def set_item_status(item, actor_id, status):
+    cancel_item_bookings(item, actor_id)
+    item.status = status
+    record_event(f"plan_item.{status}", actor_id=actor_id, target_type="plan_item", target_id=item.id)
+    db.session.commit()
+
+
+def cancel_plan(plan, actor_id):
+    for item in db.session.scalars(plan_items(plan.id).where(PlanItem.status == "scheduled")):
+        cancel_item_bookings(item, actor_id)
+        item.status = "cancelled"
+        record_event("plan_item.cancelled", actor_id=actor_id, target_type="plan_item", target_id=item.id)
+    plan.status = "cancelled"
+    plan.rehab_request.status = "cancelled"
+    record_event("rehab_plan.cancelled", actor_id=actor_id, target_type="rehab_plan", target_id=plan.id)
+    record_event("rehab_request.cancelled", actor_id=actor_id, target_type="rehab_request", target_id=plan.request_id)
     db.session.commit()
 
 

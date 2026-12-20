@@ -1,0 +1,5 @@
+<nav aria-label="Страницы">
+  {% if page.has_prev %}<a href="{{ url_for(request.endpoint, page=page.prev_num, **filters) }}">Назад</a>{% endif %}
+  <span>Страница {{ page.page }} из {{ page.pages or 1 }} · Всего: {{ page.total }}</span>
+  {% if page.has_next %}<a href="{{ url_for(request.endpoint, page=page.next_num, **filters) }}">Далее</a>{% endif %}
+</nav>

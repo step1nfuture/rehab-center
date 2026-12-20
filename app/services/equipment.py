@@ -1,6 +1,6 @@
 from datetime import datetime, time, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app import db
@@ -98,7 +98,11 @@ def day_intervals(day, reservations):
     return result
 
 
-def booking_schedule(equipment_id, day, duration):
+def working_hours(day):
+    return (8, 20) if day.weekday() < 5 else (9, 15) if day.weekday() == 5 else None
+
+
+def booking_schedule(equipment_id, day, duration, patient_id=None):
     start = datetime.combine(day, time.min, BOOKING_TIMEZONE)
     end = start + timedelta(days=1)
     reservations = db.session.execute(select(EquipmentBooking.starts_at, EquipmentBooking.ends_at).where(
@@ -107,13 +111,17 @@ def booking_schedule(equipment_id, day, duration):
     )).all()
     intervals = day_intervals(day, reservations)
     # Suggested times use the same opening hours as the Contacts page.
-    hours = (8, 20) if day.weekday() < 5 else (9, 15) if day.weekday() == 5 else None
+    hours = working_hours(day)
     suggestions = []
     if hours:
         opening, closing = (start.replace(hour=h) for h in hours)
         now = datetime.now(BOOKING_TIMEZONE)
         length = timedelta(minutes=duration)
-        for left, right, busy in intervals:
+        patient_reservations = db.session.execute(select(EquipmentBooking.starts_at, EquipmentBooking.ends_at).where(
+            EquipmentBooking.patient_id == patient_id,
+            EquipmentBooking.starts_at < end, EquipmentBooking.ends_at > start,
+        )).all() if patient_id is not None else []
+        for left, right, busy in day_intervals(day, [*reservations, *patient_reservations]):
             if busy:
                 continue
             slot = max(left, opening)
@@ -139,7 +147,27 @@ def create_booking(equipment_id, item_id, user, starts_at, ends_at):
     next_midnight = ends_at.time() == time.min and ends_at.date() - assignment.scheduled_date == timedelta(days=1)
     if starts_at.date() != assignment.scheduled_date or (ends_at.date() != starts_at.date() and not next_midnight):
         raise BookingDateMismatch("Интервал должен попадать на дату назначения.")
+    starts_at = starts_at.replace(tzinfo=BOOKING_TIMEZONE)
+    ends_at = ends_at.replace(tzinfo=BOOKING_TIMEZONE)
+    hours = working_hours(assignment.scheduled_date)
+    if starts_at <= datetime.now(BOOKING_TIMEZONE):
+        raise BookingDateMismatch("Нельзя бронировать прошедшее время.")
+    if not hours or starts_at < datetime.combine(assignment.scheduled_date, time(hours[0]), BOOKING_TIMEZONE) or ends_at > datetime.combine(assignment.scheduled_date, time(hours[1]), BOOKING_TIMEZONE):
+        raise BookingDateMismatch("Выберите интервал в часы работы центра.")
+    if ends_at - starts_at != timedelta(minutes=assignment.duration_minutes):
+        raise BookingDateMismatch("Длительность брони должна соответствовать назначению.")
+    db.session.scalar(select(Patient.id).where(Patient.id == assignment.patient_id).with_for_update())
+    day_start = datetime.combine(assignment.scheduled_date, time.min, BOOKING_TIMEZONE)
+    duplicate = select(EquipmentBooking.id).where(or_(
+        EquipmentBooking.plan_item_id == item_id,
+        (EquipmentBooking.plan_item_id.is_(None)) & (EquipmentBooking.patient_id == assignment.patient_id) &
+        (EquipmentBooking.equipment_id == equipment_id) & (EquipmentBooking.starts_at >= day_start) &
+        (EquipmentBooking.starts_at < day_start + timedelta(days=1)),
+    ))
+    if db.session.scalar(select(duplicate.exists())):
+        raise BookingConflict("Для этого назначения уже есть бронь.")
     booking = EquipmentBooking(
+        plan_item_id=item_id,
         equipment_id=equipment_id, patient_id=assignment.patient_id, booked_by_id=user.id,
         starts_at=starts_at.replace(tzinfo=BOOKING_TIMEZONE), ends_at=ends_at.replace(tzinfo=BOOKING_TIMEZONE),
     )
@@ -150,6 +178,12 @@ def create_booking(equipment_id, item_id, user, starts_at, ends_at):
     )
     if db.session.scalar(select(overlap.exists())):
         raise BookingConflict("Тренажёр уже забронирован на это время. Выберите другой интервал.")
+    patient_overlap = select(EquipmentBooking.id).where(
+        EquipmentBooking.patient_id == assignment.patient_id,
+        EquipmentBooking.starts_at < booking.ends_at, EquipmentBooking.ends_at > booking.starts_at,
+    )
+    if db.session.scalar(select(patient_overlap.exists())):
+        raise BookingConflict("У пациента уже есть занятие в это время.")
     db.session.add(booking)
     try:
         db.session.flush()
@@ -158,6 +192,8 @@ def create_booking(equipment_id, item_id, user, starts_at, ends_at):
         db.session.commit()
     except IntegrityError as error:
         db.session.rollback()
+        if _constraint(error) in {"ex_equipment_bookings_patient_overlap", "uq_equipment_bookings_plan_item_id"} or "equipment_bookings.plan_item_id" in str(error.orig):
+            raise BookingConflict("У пациента уже есть бронь для этого назначения или времени.") from error
         if _constraint(error) == "ex_equipment_bookings_overlap":
             raise BookingConflict("Тренажёр уже забронирован на это время. Выберите другой интервал.") from error
         raise

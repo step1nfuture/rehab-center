@@ -6,6 +6,7 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import MetaData
 from sqlalchemy.exc import SQLAlchemyError
+from cryptography.fernet import Fernet
 
 from config import load_config
 
@@ -32,6 +33,16 @@ def create_app(test_config=None):
         app.config.update(test_config)
     if not app.config["SQLALCHEMY_DATABASE_URI"]:
         raise RuntimeError("Укажите DATABASE_URL в .env.")
+    if not app.testing:
+        if not app.config["SECRET_KEY"]:
+            raise RuntimeError("Укажите SECRET_KEY в .env.")
+        try:
+            Fernet(app.config["FERNET_KEY"] or "")
+        except (ValueError, TypeError):
+            raise RuntimeError("Укажите корректный FERNET_KEY в .env.") from None
+    app.config.setdefault("MAX_FORM_MEMORY_SIZE", 128 * 1024)
+    if app.config["MAX_CONTENT_LENGTH"] is None:
+        app.config["MAX_CONTENT_LENGTH"] = 128 * 1024
 
     if app.config["PRODUCTION"]:
         app.config["SESSION_COOKIE_SECURE"] = True
@@ -66,12 +77,17 @@ def create_app(test_config=None):
         response.headers.setdefault("Content-Security-Policy", "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "same-origin")
+        if request.endpoint != "static":
+            response.headers["Cache-Control"] = "no-store, private"
+        if app.config["PRODUCTION"]:
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         return response
 
     @app.errorhandler(400)
     @app.errorhandler(404)
     @app.errorhandler(405)
     @app.errorhandler(409)
+    @app.errorhandler(413)
     def http_error(error):
         return render_template("error.html", code=error.code, message=error.description), error.code
 

@@ -25,7 +25,7 @@ def _pseudonym(salt, role, id_):
 def _plan_rows(connection, salt):
     item_stats = select(
         PlanItem.plan_id,
-        func.count().label("item_count"),
+        func.count().filter(PlanItem.status != "cancelled").label("item_count"),
         func.count().filter(PlanItem.status == "completed").label("completed_count"),
     ).group_by(PlanItem.plan_id).subquery()
     has_progress = select(ProgressRecord.id).where(ProgressRecord.plan_id == RehabPlan.id).exists()

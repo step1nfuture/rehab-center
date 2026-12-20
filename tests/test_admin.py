@@ -42,6 +42,22 @@ def _login(app, username):
     return client, _csrf(client.get("/auth/account"))
 
 
+def test_accounts_search_and_pagination():
+    app = _app()
+    _create_staff(app, "admin", "admin")
+    with app.app_context():
+        role = Role(name="therapist")
+        for i in range(35):
+            db.session.add(User(username=f"doctor-{i:02}", role=role, password_hash="unused"))
+        db.session.commit()
+    admin, _ = _login(app, "admin")
+    first = admin.get("/admin/users?q=doctor-")
+    assert first.status_code == 200 and "doctor-00" in first.text and "doctor-34" not in first.text
+    second = admin.get("/admin/users?q=doctor-&page=2")
+    assert second.status_code == 200 and "doctor-34" in second.text and "doctor-00" not in second.text
+    assert "doctor-12" in admin.get("/admin/users?q=doctor-12").text
+
+
 def test_admin_panel_guards_accounts_and_revokes_sessions():
     app = _app()
     weak = app.test_cli_runner().invoke(args=["create-admin", "bad-admin"], input="weak-password\nweak-password\n")

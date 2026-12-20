@@ -123,7 +123,7 @@ class RehabRequest(db.Model):
     __tablename__ = "rehab_requests"
     __table_args__ = (
         sa.CheckConstraint(
-            "status IN ('submitted', 'assigned', 'in_progress', 'completed', 'declined')", name="valid_status"
+            "status IN ('submitted', 'assigned', 'in_progress', 'completed', 'declined', 'cancelled')", name="valid_status"
         ),
         sa.Index("ix_rehab_requests_patient_created", "patient_id", "created_at"),
         sa.Index("ix_rehab_requests_assigned_therapist_created", "assigned_therapist_id", "created_at"),
@@ -219,6 +219,7 @@ class EquipmentBooking(db.Model):
     equipment_id = sa.Column(sa.ForeignKey("equipment.id"), nullable=False)
     patient_id = sa.Column(sa.ForeignKey("patients.id"), nullable=False)
     booked_by_id = sa.Column(sa.ForeignKey("users.id"))
+    plan_item_id = sa.Column(sa.ForeignKey("plan_items.id", ondelete="SET NULL"), unique=True)
     starts_at = sa.Column(sa.DateTime(timezone=True), nullable=False)
     ends_at = sa.Column(sa.DateTime(timezone=True), nullable=False)
 
@@ -233,6 +234,9 @@ class EquipmentBooking(db.Model):
             using="gist",
             name="ex_equipment_bookings_overlap",
         ).ddl_if(dialect="postgresql"),
+        ExcludeConstraint((patient_id, "="), (sa.func.tstzrange(starts_at, ends_at, "[)"), "&&"),
+                          where=sa.text("plan_item_id IS NOT NULL"), using="gist",
+                          name="ex_equipment_bookings_patient_overlap").ddl_if(dialect="postgresql"),
     )
 
     equipment = db.relationship("Equipment", back_populates="bookings")

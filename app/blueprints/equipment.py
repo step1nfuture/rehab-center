@@ -135,7 +135,7 @@ def book(equipment_id):
     if appointments:
         selected = next((item for item in appointments if item.id == form.item_id.data), appointments[0])
         form.item_id.data = selected.id
-        schedule = booking_schedule(equipment_id, selected.scheduled_date, selected.duration_minutes)
+        schedule = booking_schedule(equipment_id, selected.scheduled_date, selected.duration_minutes, selected.patient_id)
     return render_template("equipment/book.html", equipment=equipment, form=form, schedule=schedule,
                            error=error), status
 

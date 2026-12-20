@@ -9,6 +9,7 @@ REQUEST_STATUS_LABELS = {
     "in_progress": "В работе",
     "completed": "Завершена",
     "declined": "Отклонена",
+    "cancelled": "Отменена",
 }
 
 

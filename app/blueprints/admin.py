@@ -1,13 +1,13 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 from flask_wtf import FlaskForm
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.orm import defer, joinedload
 from wtforms import DateField, PasswordField, SelectField, StringField
 from wtforms.validators import DataRequired, EqualTo, InputRequired, Length, Optional, Regexp, ValidationError
 
 from app import db
-from app.models import Equipment, Patient, RehabPlan, RehabRequest, User
+from app.models import Equipment, Patient, RehabPlan, RehabRequest, Role, User
 from app.services.access import role_required
 from app.services.accounts import (
     ROLE_LABELS, AccountChangeError, AdministratorRequired, accounts, change_active_status,
@@ -77,7 +77,13 @@ def dashboard():
 @bp.get("/users")
 @role_required("admin")
 def users():
-    return render_template("admin/users.html", accounts=db.session.execute(accounts()).all(),
+    search = request.args.get("q", "").strip()[:150]
+    query = accounts()
+    if search:
+        query = query.where(User.username.icontains(search, autoescape=True))
+    page = db.paginate(query, page=max(1, request.args.get("page", 1, type=int)), per_page=30, error_out=False)
+    rows = db.session.execute(query.limit(page.per_page).offset((page.page - 1) * page.per_page)).all()
+    return render_template("admin/users.html", accounts=rows, page=page, filters={"q": search},
                            form=AccountStatusForm(), role_labels=ROLE_LABELS)
 
 
@@ -193,14 +199,19 @@ def _assignment_form():
 @bp.get("/requests")
 @role_required("admin")
 def requests():
-    applications = db.session.scalars(request_list().options(
+    status = request.args.get("status", "")
+    query = request_list().options(
         defer(RehabRequest.reason, raiseload=True),
         joinedload(RehabRequest.patient).load_only(Patient.full_name, raiseload=True),
-        joinedload(RehabRequest.therapist).load_only(User.username, User.therapist_name, raiseload=True),
-    )).all()
+        joinedload(RehabRequest.therapist).load_only(User.username, User.therapist_name, User.is_active)
+        .joinedload(User.role).load_only(Role.name),
+    )
+    if status in REQUEST_STATUS_LABELS:
+        query = query.where(RehabRequest.status == status)
+    page = db.paginate(query, page=max(1, request.args.get("page", 1, type=int)), per_page=30, error_out=False)
     return render_template(
-        "admin/requests.html", form=_assignment_form(), applications=applications,
-        status_labels=REQUEST_STATUS_LABELS,
+        "admin/requests.html", form=_assignment_form(), applications=page.items,
+        status_labels=REQUEST_STATUS_LABELS, page=page, filters={"status": status},
     )
 
 
@@ -221,19 +232,42 @@ def assign_request(request_id):
         flash("Реабилитолог больше недоступен. Выберите другого.", "error")
         return redirect(url_for("admin.requests"), code=303)
 
-    updated = db.session.scalar(
-        update(RehabRequest)
-        .where(RehabRequest.id == request_id, RehabRequest.status == "submitted",
-               RehabRequest.assigned_therapist_id.is_(None))
-        .values(status="assigned", assigned_therapist_id=therapist.id)
-        .returning(RehabRequest.id)
-    )
-    if updated is None:
+    application = db.session.scalar(select(RehabRequest).where(RehabRequest.id == request_id)
+                                    .options(defer(RehabRequest.reason, raiseload=True)).with_for_update())
+    old = application.therapist
+    initial = application.status == "submitted" and old is None
+    replacement = application.status in {"assigned", "in_progress"} and old is not None and (
+        not old.is_active or old.role.name != "therapist")
+    if not (initial or replacement):
         flash("Эту заявку уже обработали. Обновите список.", "error")
         return redirect(url_for("admin.requests"), code=303)
 
-    record_event("rehab_request.assigned", actor_id=current_user.id,
+    application.assigned_therapist_id = therapist.id
+    if initial:
+        application.status = "assigned"
+    else:
+        plan = db.session.scalar(select(RehabPlan).where(RehabPlan.request_id == request_id).with_for_update())
+        if plan is not None:
+            plan.rehabilitologist_id = therapist.id
+    record_event("rehab_request.assigned" if initial else "rehab_request.reassigned", actor_id=current_user.id,
                  target_type="rehab_request", target_id=request_id)
     db.session.commit()
     flash("Реабилитолог назначен.", "success")
+    return redirect(url_for("admin.requests"), code=303)
+
+
+@bp.post("/requests/<int(min=1,max=2147483647):request_id>/decline")
+@role_required("admin")
+def decline_request(request_id):
+    if not AccountStatusForm().validate_on_submit():
+        abort(400)
+    application = db.session.scalar(select(RehabRequest).where(RehabRequest.id == request_id)
+                                    .options(defer(RehabRequest.reason, raiseload=True)).with_for_update())
+    if application is None:
+        abort(404)
+    if application.status not in {"submitted", "assigned"} or application.plan is not None:
+        abort(409)
+    application.status = "declined"
+    record_event("rehab_request.declined", actor_id=current_user.id, target_type="rehab_request", target_id=request_id)
+    db.session.commit()
     return redirect(url_for("admin.requests"), code=303)

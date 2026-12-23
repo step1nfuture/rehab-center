@@ -1,5 +1,6 @@
 import json
 import math
+import re
 from datetime import datetime
 
 from flask import Blueprint, abort, redirect, render_template, request, url_for
@@ -7,8 +8,8 @@ from flask_login import current_user, login_required
 from flask_wtf import FlaskForm
 from sqlalchemy import false, select
 from sqlalchemy.orm import defer, joinedload
-from wtforms import DateField, IntegerField, SelectField, StringField, TextAreaField
-from wtforms.validators import DataRequired, InputRequired, Length, NumberRange, Optional, ValidationError
+from wtforms import DateField, SelectField, StringField, TextAreaField
+from wtforms.validators import DataRequired, Length, Optional, ValidationError
 
 from app import db
 from app.models import Equipment, Patient, PlanItem, RehabPlan, RehabRequest
@@ -37,6 +38,7 @@ STATUS_LABELS = {
     "cancelled": "Отменён",
 }
 ITEM_KINDS = {"exercise": "Упражнение", "procedure": "Процедура"}
+MAX_DURATION_MINUTES = 24 * 60
 ITEM_STATUSES = {"scheduled": "Запланировано", "completed": "Выполнено", "missed": "Пропущено", "cancelled": "Отменено"}
 
 
@@ -56,16 +58,28 @@ class RehabPlanForm(FlaskForm):
             raise ValidationError("Дата окончания должна быть не раньше даты начала.")
 
 
+class NewRehabPlanForm(RehabPlanForm):
+    def __init__(self):
+        super().__init__()
+        self.today = datetime.now(BOOKING_TIMEZONE).date()
+        self.start_date.render_kw = {"min": self.today.isoformat()}
+
+    def validate_start_date(self, field):
+        if field.data < self.today:
+            raise ValidationError("Дата начала не может быть раньше сегодняшней даты.")
+
+
 class PlanItemForm(FlaskForm):
     title = StringField("Название", filters=[_strip], validators=[
         DataRequired(message="Укажите название."), Length(max=255, message="Максимум 255 символов."),
     ])
     kind = SelectField("Вид")
     scheduled_date = DateField("Дата", validators=[DataRequired(message="Укажите дату назначения.")])
-    duration_minutes = IntegerField("Длительность, мин", validators=[
-        InputRequired(message="Укажите длительность."),
-        NumberRange(min=1, max=2147483647, message="Длительность должна быть положительным целым числом."),
-    ], render_kw={"min": 1, "step": 1, "inputmode": "numeric", "data-digits": "true"})
+    duration_minutes = StringField(
+        "Длительность, мин", filters=[lambda value: str(value).strip() if value is not None else ""],
+        validators=[DataRequired(message="Укажите длительность.")],
+        render_kw={"inputmode": "numeric", "aria-describedby": "duration-hint"},
+    )
     equipment_id = SelectField("Тренажёр", coerce=int, default=0)
 
     def __init__(self, plan, **kwargs):
@@ -81,6 +95,15 @@ class PlanItemForm(FlaskForm):
     def validate_scheduled_date(self, field):
         if field.data < self.plan.start_date or (self.plan.end_date and field.data > self.plan.end_date):
             raise ValidationError("Дата назначения должна входить в срок плана.")
+
+    def validate_duration_minutes(self, field):
+        if not re.fullmatch(r"[+-]?[0-9]+", field.data):
+            raise ValidationError("Введите целое число минут.")
+        digits = field.data.lstrip("+-").lstrip("0")
+        if (field.data.startswith("-") or not digits
+                or len(digits) > len(str(MAX_DURATION_MINUTES)) or int(digits) > MAX_DURATION_MINUTES):
+            raise ValidationError(f"Длительность должна быть от 1 до {MAX_DURATION_MINUTES} минут.")
+        field.data = int(digits)
 
 
 class PlanActionForm(FlaskForm):
@@ -192,7 +215,7 @@ def create_from_request(request_id):
         record_denial("rehab_request", request_id)
         abort(409, description="Заявка должна быть в статусе «Назначен реабилитолог».")
 
-    form = RehabPlanForm()
+    form = NewRehabPlanForm()
     if form.validate_on_submit():
         plan_id = create_draft(
             application, therapist_id, start_date=form.start_date.data,
@@ -258,7 +281,8 @@ def item_form(plan_id, item_id=None):
             equipment_id=form.equipment_id.data or None,
         )
         return redirect(url_for("plans.detail", plan_id=plan_id), code=303)
-    return render_template("plans/item_form.html", form=form, plan_id=plan_id, item_id=item_id)
+    return render_template("plans/item_form.html", form=form, plan_id=plan_id, item_id=item_id,
+                           max_duration_minutes=MAX_DURATION_MINUTES)
 
 
 @bp.post("/<int(min=1,max=2147483647):plan_id>/items/<int(min=1,max=2147483647):item_id>/delete")

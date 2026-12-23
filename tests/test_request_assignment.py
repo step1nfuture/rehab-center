@@ -1,5 +1,5 @@
 import re
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from cryptography.fernet import Fernet
 from flask_migrate import downgrade, upgrade
@@ -8,6 +8,7 @@ from sqlalchemy import select
 from app import bcrypt, create_app, db
 from app.models import AuditLog, Equipment, PlanItem, RehabPlan, RehabRequest, Role, User
 from app.services.auth import register_patient
+from app.services.equipment import BOOKING_TIMEZONE
 
 
 PASSWORD = "Example-password1!"
@@ -119,13 +120,19 @@ def test_assignment_and_plan_lifecycle_enforce_access_and_audit():
     assert therapist_client.post(create_url, data={"goal": "Цель"}).status_code == 400
     form = therapist_client.get(create_url)
     assert form.status_code == 200 and REASON not in form.get_data(as_text=True)
+    today = datetime.now(BOOKING_TIMEZONE).date()
+    start = today + timedelta(days=1)
+    yesterday = (today - timedelta(days=1)).isoformat()
+    end = (start + timedelta(days=18)).isoformat()
     payload = {
-        "start_date": "2026-12-10", "end_date": "2026-12-09",
+        "start_date": start.isoformat(), "end_date": today.isoformat(),
         "goal": "Восстановить подвижность", "csrf_token": _csrf(form),
     }
     invalid = therapist_client.post(create_url, data=payload)
     assert "Дата окончания должна быть не раньше" in invalid.get_data(as_text=True)
-    payload["end_date"] = "2026-12-28"
+    payload["end_date"] = end
+    past = therapist_client.post(create_url, data={**payload, "start_date": yesterday})
+    assert past.status_code == 200 and "Дата начала не может быть раньше" in past.text
     created = therapist_client.post(create_url, data=payload)
     assert created.status_code == 303
     assert therapist_client.post(create_url, data=payload).location == created.location
@@ -159,12 +166,14 @@ def test_assignment_and_plan_lifecycle_enforce_access_and_audit():
 
     token = _csrf(therapist_client.get(item_url))
     item_data = {
-        "title": "Упражнение", "kind": "exercise", "scheduled_date": "2026-12-18",
+        "title": "Упражнение", "kind": "exercise", "scheduled_date": (start + timedelta(days=8)).isoformat(),
         "duration_minutes": "15", "equipment_id": equipment_id, "csrf_token": token,
     }
     for fields, error in (
-        ({"scheduled_date": "2026-12-30"}, "Дата назначения должна входить"),
-        ({"duration_minutes": "0"}, "Длительность должна быть положительным"),
+        ({"scheduled_date": (start + timedelta(days=20)).isoformat()}, "Дата назначения должна входить"),
+        ({"duration_minutes": "0"}, "Длительность должна быть от 1 до 1440"),
+        ({"duration_minutes": "9" * 5000}, "Длительность должна быть от 1 до 1440"),
+        ({"duration_minutes": "1.5"}, "Введите целое число минут"),
         ({"equipment_id": 999999}, None),
     ):
         response = therapist_client.post(item_url, data={**item_data, **fields})
@@ -186,12 +195,14 @@ def test_assignment_and_plan_lifecycle_enforce_access_and_audit():
     item_delete_url = f"{created.location}/items/{item_id}/delete"
     assert other_client.get(item_edit_url).status_code == 404
     assert therapist_client.post(item_edit_url, data={
-        **item_data, "title": "Процедура", "kind": "procedure", "equipment_id": "0",
+        **item_data, "title": "Процедура", "kind": "procedure", "equipment_id": "0", "duration_minutes": "1440",
     }).location == created.location
     plan_edit = {**payload, "goal": "Обновлённая цель", "csrf_token": token}
-    shortened = therapist_client.post(edit_url, data={**plan_edit, "end_date": "2026-12-17"})
+    shortened = therapist_client.post(edit_url, data={**plan_edit, "end_date": (start + timedelta(days=7)).isoformat()})
     assert "Срок плана должен включать даты всех назначений" in shortened.get_data(as_text=True)
     assert therapist_client.post(edit_url, data=plan_edit).location == created.location
+    with app.app_context():
+        assert db.session.get(PlanItem, item_id).duration_minutes == 1440
     assert therapist_client.post(item_delete_url).status_code == 400
     assert therapist_client.post(item_delete_url, data={"csrf_token": token}).location == created.location
 

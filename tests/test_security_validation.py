@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 import re
 
 from cryptography.fernet import Fernet
@@ -41,6 +41,14 @@ def test_phone_name_and_xss_validation_and_encryption():
         "password": PASSWORD, "password_repeat": PASSWORD, "phone": "+79990000000",
         "csrf_token": csrf(client.get("/auth/register")),
     }
+    birth_min = date.fromisoformat(re.search(
+        r'<input [^>]*min="([^"]+)"[^>]*name="birth_date"', client.get("/auth/register").text,
+    )[1])
+    too_old = (birth_min - timedelta(days=1)).isoformat()
+    assert "Возраст не должен превышать 150 лет" in client.post(
+        "/auth/register", data={**registration, "birth_date": too_old},
+    ).text
+    registration["birth_date"] = birth_min.isoformat()
     for bad in ({"phone": "95659595956"}, {"phone": "+799900000001"},
                 {"phone": "++79990000000"}, {"phone": "123456ABC"}, {"phone": "+123"}, {"full_name": "Иванов 123"},
                 {"full_name": "<script>alert(1)</script>"}, {"birth_date": "2099-01-01"},
@@ -53,6 +61,7 @@ def test_phone_name_and_xss_validation_and_encryption():
     assert client.post("/auth/register", data=registration).status_code == 302
     with app.app_context():
         patient = db.session.scalar(select(Patient))
+        assert patient.birth_date == birth_min
         assert patient.phone == registration["phone"]
         assert db.session.scalar(text("select phone from patients")) != registration["phone"]
 

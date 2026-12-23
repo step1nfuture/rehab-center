@@ -1,5 +1,5 @@
 import re
-from datetime import date
+from datetime import date, timedelta
 
 from flask import Blueprint, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
@@ -18,6 +18,16 @@ bp = Blueprint("auth", __name__, url_prefix="/auth")
 
 LOGIN_PATTERN = re.compile(r"\A[a-z0-9_.-]{3,100}(?:@seed\.local)?\Z")
 USERNAME_FORMAT_MESSAGE = "Используйте 3–100 латинских букв, цифр или знаков . _ -."
+MAX_PATIENT_AGE = 150
+
+
+def _earliest_birth_date(today):
+    year = today.year - MAX_PATIENT_AGE - 1
+    try:
+        cutoff = today.replace(year=year)
+    except ValueError:  # February 29 in a non-leap cutoff year.
+        cutoff = date(year, 2, 28)
+    return cutoff + timedelta(days=1)
 
 
 def _clean(value):
@@ -83,9 +93,17 @@ class RegistrationForm(LoginForm):
         EqualTo("password", message="Пароли должны совпадать."),
     ])
 
+    def __init__(self):
+        super().__init__()
+        self.today = date.today()
+        self.birth_min = _earliest_birth_date(self.today)
+        self.birth_date.render_kw = {"min": self.birth_min.isoformat(), "max": self.today.isoformat()}
+
     def validate_birth_date(self, field):
-        if field.data > date.today():
+        if field.data > self.today:
             raise ValidationError("Дата рождения не может быть в будущем.")
+        if field.data < self.birth_min:
+            raise ValidationError(f"Возраст не должен превышать {MAX_PATIENT_AGE} лет.")
 
 
 @bp.route("/register", methods=["GET", "POST"])

@@ -1,4 +1,5 @@
 import re
+from datetime import datetime, timedelta
 
 from cryptography.fernet import Fernet
 from flask_migrate import upgrade
@@ -6,6 +7,7 @@ from sqlalchemy import select
 
 from app import create_app, db
 from app.models import AuditLog, PlanItem, ProgressRecord, RehabPlan, RehabRequest, User
+from app.services.equipment import BOOKING_TIMEZONE
 
 
 PASSWORD = "Example-password1!"
@@ -74,8 +76,9 @@ def test_rehabilitation_workflow_from_patient_request_to_completed_plan():
     assert request_url in workspace and create_url in workspace
     assert reason in _body(therapist.get(request_url))
     goal = "Восстановить подвижность"
+    today = datetime.now(BOOKING_TIMEZONE).date()
     created = _submit(therapist, create_url, create_url, goal=goal,
-                      start_date="2026-12-10", end_date="2026-12-20")
+                      start_date=today.isoformat(), end_date=(today + timedelta(days=10)).isoformat())
     assert created.status_code == 303
     plan_url = created.location
     assert "В работе" in _body(patient.get(patient_requests))
@@ -86,7 +89,7 @@ def test_rehabilitation_workflow_from_patient_request_to_completed_plan():
     item_url = f"{plan_url}/items/new"
     title = "Упражнение на подвижность"
     assert _submit(therapist, item_url, item_url, title=title, kind="exercise",
-                   scheduled_date="2026-12-12", duration_minutes="15", equipment_id="0").location == plan_url
+                   scheduled_date=today.isoformat(), duration_minutes="15", equipment_id="0").location == plan_url
     with app.app_context():
         item_id = db.session.execute(select(PlanItem.id)).scalar_one()
     assert _submit(therapist, f"{plan_url}/publish", plan_url).location == plan_url

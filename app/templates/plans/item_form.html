@@ -9,6 +9,7 @@
   {{ render_field(form.kind, "off") }}
   {{ render_field(form.scheduled_date, "off") }}
   {{ render_field(form.duration_minutes, "off") }}
+  <p id="duration-hint">Введите целое число от 1 до {{ max_duration_minutes }}.</p>
   {{ render_field(form.equipment_id, "off") }}
   <button type="submit">Сохранить назначение</button>
 </form>

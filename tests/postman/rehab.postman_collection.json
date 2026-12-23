@@ -1,0 +1,2002 @@
+{
+  "info": {
+    "name": "Центр реабилитации — HTTP-проверки",
+    "description": "Гостевые запросы и сквозная проверка форм на отдельной учебной базе. См. tests/postman/README.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:5000"
+    },
+    {
+      "key": "adminLogin",
+      "value": "postman-admin"
+    },
+    {
+      "key": "adminPassword",
+      "value": ""
+    },
+    {
+      "key": "therapistLogin",
+      "value": "postman-therapist"
+    },
+    {
+      "key": "therapistPassword",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Гостевой доступ",
+      "item": [
+        {
+          "name": "Главная",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Вход",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Поле CSRF в форме\", () => pm.expect(pm.response.text()).to.include('name=\"csrf_token\"'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Регистрация",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/register"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Поле CSRF в форме\", () => pm.expect(pm.response.text()).to.include('name=\"csrf_token\"'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Кабинет",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/account"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", () => pm.response.to.have.status(302));",
+                  "pm.test(\"Вход\", () => pm.expect(pm.response.headers.get(\"Location\")).to.include(\"/auth/login\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Заявки",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/patients/requests"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", () => pm.response.to.have.status(302));",
+                  "pm.test(\"Вход\", () => pm.expect(pm.response.headers.get(\"Location\")).to.include(\"/auth/login\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Планы",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/plans/"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", () => pm.response.to.have.status(302));",
+                  "pm.test(\"Вход\", () => pm.expect(pm.response.headers.get(\"Location\")).to.include(\"/auth/login\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Каталог",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/equipment/"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", () => pm.response.to.have.status(302));",
+                  "pm.test(\"Вход\", () => pm.expect(pm.response.headers.get(\"Location\")).to.include(\"/auth/login\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Журнал",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/audit"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", () => pm.response.to.have.status(302));",
+                  "pm.test(\"Вход\", () => pm.expect(pm.response.headers.get(\"Location\")).to.include(\"/auth/login\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Без токена регистрации",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/register"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Без токена входа",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Без токена выхода",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/logout"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Неизвестная страница",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/page-not-found-test"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Валидация форм и рабочий процесс",
+      "item": [
+        {
+          "name": "Форма регистрации и границы даты рождения",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/register"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const csrf = pm.response.text().match(/<input\\b(?=[^>]*\\bname=\"csrf_token\")(?=[^>]*\\bvalue=\"([^\"]+)\")[^>]*>/);",
+                  "pm.test(\"Форма содержит токен CSRF\", () => pm.expect(csrf).to.exist);",
+                  "if (csrf) pm.collectionVariables.set(\"flowCsrf\", csrf[1]);",
+                  "",
+                  "const birth = pm.response.text().match(/<input\\b(?=[^>]*\\bname=\"birth_date\")(?=[^>]*\\bmin=\"([^\"]+)\")(?=[^>]*\\bmax=\"([^\"]+)\")[^>]*>/);",
+                  "pm.test(\"У поля даты есть обе границы\", () => pm.expect(birth).to.exist);",
+                  "if (birth) {",
+                  "    const min = new Date(birth[1] + \"T00:00:00Z\");",
+                  "    min.setUTCDate(min.getUTCDate() - 1);",
+                  "    pm.collectionVariables.set(\"flowTooOld\", min.toISOString().slice(0, 10));",
+                  "    pm.collectionVariables.set(\"flowBirthMin\", birth[1]);",
+                  "    const max = new Date(birth[2] + \"T00:00:00Z\");",
+                  "    max.setUTCDate(max.getUTCDate() + 1);",
+                  "    pm.collectionVariables.set(\"flowFutureBirth\", max.toISOString().slice(0, 10));",
+                  "}",
+                  "const runId = String(Date.now());",
+                  "pm.collectionVariables.set(\"flowPatientLogin\", \"postman-\" + runId);",
+                  "pm.collectionVariables.set(\"flowPatientName\", \"Пациент \" + Array.from(runId, digit => \"абвгдежзик\"[Number(digit)]).join(\"\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Возраст 151 год",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{flowPatientLogin}}",
+                  "type": "text"
+                },
+                {
+                  "key": "full_name",
+                  "value": "{{flowPatientName}}",
+                  "type": "text"
+                },
+                {
+                  "key": "birth_date",
+                  "value": "{{flowTooOld}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "Demo-postman-password1!",
+                  "type": "text"
+                },
+                {
+                  "key": "password_repeat",
+                  "value": "Demo-postman-password1!",
+                  "type": "text"
+                },
+                {
+                  "key": "phone",
+                  "value": "+7 (999) 123-45-67",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Сообщение формы\", () => pm.expect(pm.response.text()).to.include(\"Возраст не должен превышать 150 лет.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Будущая дата рождения",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{flowPatientLogin}}",
+                  "type": "text"
+                },
+                {
+                  "key": "full_name",
+                  "value": "{{flowPatientName}}",
+                  "type": "text"
+                },
+                {
+                  "key": "birth_date",
+                  "value": "{{flowFutureBirth}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "Demo-postman-password1!",
+                  "type": "text"
+                },
+                {
+                  "key": "password_repeat",
+                  "value": "Demo-postman-password1!",
+                  "type": "text"
+                },
+                {
+                  "key": "phone",
+                  "value": "+7 (999) 123-45-67",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Сообщение формы\", () => pm.expect(pm.response.text()).to.include(\"Дата рождения не может быть в будущем.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Некорректный телефон",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{flowPatientLogin}}",
+                  "type": "text"
+                },
+                {
+                  "key": "full_name",
+                  "value": "{{flowPatientName}}",
+                  "type": "text"
+                },
+                {
+                  "key": "birth_date",
+                  "value": "{{flowBirthMin}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "Demo-postman-password1!",
+                  "type": "text"
+                },
+                {
+                  "key": "password_repeat",
+                  "value": "Demo-postman-password1!",
+                  "type": "text"
+                },
+                {
+                  "key": "phone",
+                  "value": "123",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Сообщение формы\", () => pm.expect(pm.response.text()).to.include(\"Введите 10 цифр\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ФИО с цифрами",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{flowPatientLogin}}",
+                  "type": "text"
+                },
+                {
+                  "key": "full_name",
+                  "value": "Пациент 123",
+                  "type": "text"
+                },
+                {
+                  "key": "birth_date",
+                  "value": "{{flowBirthMin}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "Demo-postman-password1!",
+                  "type": "text"
+                },
+                {
+                  "key": "password_repeat",
+                  "value": "Demo-postman-password1!",
+                  "type": "text"
+                },
+                {
+                  "key": "phone",
+                  "value": "+7 (999) 123-45-67",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Сообщение формы\", () => pm.expect(pm.response.text()).to.include(\"Введите имя и фамилию буквами\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Пароли не совпадают",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{flowPatientLogin}}",
+                  "type": "text"
+                },
+                {
+                  "key": "full_name",
+                  "value": "{{flowPatientName}}",
+                  "type": "text"
+                },
+                {
+                  "key": "birth_date",
+                  "value": "{{flowBirthMin}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "Demo-postman-password1!",
+                  "type": "text"
+                },
+                {
+                  "key": "password_repeat",
+                  "value": "Other-password1!",
+                  "type": "text"
+                },
+                {
+                  "key": "phone",
+                  "value": "+7 (999) 123-45-67",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Сообщение формы\", () => pm.expect(pm.response.text()).to.include(\"Пароли должны совпадать.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Регистрация на допустимой границе возраста",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{flowPatientLogin}}",
+                  "type": "text"
+                },
+                {
+                  "key": "full_name",
+                  "value": "{{flowPatientName}}",
+                  "type": "text"
+                },
+                {
+                  "key": "birth_date",
+                  "value": "{{flowBirthMin}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "Demo-postman-password1!",
+                  "type": "text"
+                },
+                {
+                  "key": "password_repeat",
+                  "value": "Demo-postman-password1!",
+                  "type": "text"
+                },
+                {
+                  "key": "phone",
+                  "value": "+7 (999) 123-45-67",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", () => pm.response.to.have.status(302));",
+                  "pm.test(\"Путь перенаправления\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(pm.variables.replaceIn(\"/auth/login?registered=1\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Форма входа — пациент",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const csrf = pm.response.text().match(/<input\\b(?=[^>]*\\bname=\"csrf_token\")(?=[^>]*\\bvalue=\"([^\"]+)\")[^>]*>/);",
+                  "pm.test(\"Форма содержит токен CSRF\", () => pm.expect(csrf).to.exist);",
+                  "if (csrf) pm.collectionVariables.set(\"flowCsrf\", csrf[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Вход — пациент",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{flowPatientLogin}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "Demo-postman-password1!",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", () => pm.response.to.have.status(302));",
+                  "pm.test(\"Путь перенаправления\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(pm.variables.replaceIn(\"/auth/account\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Форма заявки",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/patients/requests"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const csrf = pm.response.text().match(/<input\\b(?=[^>]*\\bname=\"csrf_token\")(?=[^>]*\\bvalue=\"([^\"]+)\")[^>]*>/);",
+                  "pm.test(\"Форма содержит токен CSRF\", () => pm.expect(csrf).to.exist);",
+                  "if (csrf) pm.collectionVariables.set(\"flowCsrf\", csrf[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Пустая причина обращения",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/patients/requests",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "reason",
+                  "value": "   ",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Сообщение формы\", () => pm.expect(pm.response.text()).to.include(\"Укажите причину обращения.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Подача заявки",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/patients/requests",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "reason",
+                  "value": "Проверка форм в Postman",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", () => pm.response.to.have.status(302));",
+                  "pm.test(\"Путь перенаправления\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(pm.variables.replaceIn(\"/patients/requests\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Кабинет — пациент",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/account"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const csrf = pm.response.text().match(/<input\\b(?=[^>]*\\bname=\"csrf_token\")(?=[^>]*\\bvalue=\"([^\"]+)\")[^>]*>/);",
+                  "pm.test(\"Форма содержит токен CSRF\", () => pm.expect(csrf).to.exist);",
+                  "if (csrf) pm.collectionVariables.set(\"flowCsrf\", csrf[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Выход — пациент",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/logout",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", () => pm.response.to.have.status(302));",
+                  "pm.test(\"Путь перенаправления\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(pm.variables.replaceIn(\"/\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Форма входа — администратор",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const csrf = pm.response.text().match(/<input\\b(?=[^>]*\\bname=\"csrf_token\")(?=[^>]*\\bvalue=\"([^\"]+)\")[^>]*>/);",
+                  "pm.test(\"Форма содержит токен CSRF\", () => pm.expect(csrf).to.exist);",
+                  "if (csrf) pm.collectionVariables.set(\"flowCsrf\", csrf[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Вход — администратор",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{adminLogin}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", () => pm.response.to.have.status(302));",
+                  "pm.test(\"Путь перенаправления\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(pm.variables.replaceIn(\"/auth/account\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Заявка пациента и список реабилитологов",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/requests?status=submitted"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const csrf = pm.response.text().match(/<input\\b(?=[^>]*\\bname=\"csrf_token\")(?=[^>]*\\bvalue=\"([^\"]+)\")[^>]*>/);",
+                  "pm.test(\"Форма содержит токен CSRF\", () => pm.expect(csrf).to.exist);",
+                  "if (csrf) pm.collectionVariables.set(\"flowCsrf\", csrf[1]);",
+                  "",
+                  "const html = pm.response.text();",
+                  "const patientName = pm.collectionVariables.get(\"flowPatientName\");",
+                  "const row = (html.match(/<tr>[\\s\\S]*?<\\/tr>/g) || []).find(entry => entry.includes(\"<td>\" + patientName + \"</td>\"));",
+                  "const assignment = row && row.match(/\\/admin\\/requests\\/(\\d+)\\/assign/);",
+                  "const options = row && row.match(/<option\\b[^>]*>[^<]*<\\/option>/g);",
+                  "const login = pm.variables.get(\"therapistLogin\");",
+                  "const option = options && options.find(entry => entry.endsWith(\">\" + login + \"</option>\") || entry.endsWith(\"(\" + login + \")</option>\"));",
+                  "const therapist = option && option.match(/value=\"(\\d+)\"/);",
+                  "pm.test(\"Найдены заявка и активный реабилитолог\", () => {",
+                  "    pm.expect(assignment).to.exist;",
+                  "    pm.expect(therapist).to.exist;",
+                  "});",
+                  "if (assignment && therapist) {",
+                  "    pm.collectionVariables.set(\"flowRequestId\", assignment[1]);",
+                  "    pm.collectionVariables.set(\"flowTherapistId\", therapist[1]);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Назначение реабилитолога",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/requests/{{flowRequestId}}/assign",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "therapist_id",
+                  "value": "{{flowTherapistId}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 303\", () => pm.response.to.have.status(303));",
+                  "pm.test(\"Путь перенаправления\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(pm.variables.replaceIn(\"/admin/requests\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Кабинет — администратор",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/account"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const csrf = pm.response.text().match(/<input\\b(?=[^>]*\\bname=\"csrf_token\")(?=[^>]*\\bvalue=\"([^\"]+)\")[^>]*>/);",
+                  "pm.test(\"Форма содержит токен CSRF\", () => pm.expect(csrf).to.exist);",
+                  "if (csrf) pm.collectionVariables.set(\"flowCsrf\", csrf[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Выход — администратор",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/logout",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", () => pm.response.to.have.status(302));",
+                  "pm.test(\"Путь перенаправления\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(pm.variables.replaceIn(\"/\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Форма входа — реабилитолог",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const csrf = pm.response.text().match(/<input\\b(?=[^>]*\\bname=\"csrf_token\")(?=[^>]*\\bvalue=\"([^\"]+)\")[^>]*>/);",
+                  "pm.test(\"Форма содержит токен CSRF\", () => pm.expect(csrf).to.exist);",
+                  "if (csrf) pm.collectionVariables.set(\"flowCsrf\", csrf[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Вход — реабилитолог",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{therapistLogin}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{therapistPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", () => pm.response.to.have.status(302));",
+                  "pm.test(\"Путь перенаправления\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(pm.variables.replaceIn(\"/auth/account\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Форма плана и минимальная дата начала",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/plans/requests/{{flowRequestId}}/create-plan"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const csrf = pm.response.text().match(/<input\\b(?=[^>]*\\bname=\"csrf_token\")(?=[^>]*\\bvalue=\"([^\"]+)\")[^>]*>/);",
+                  "pm.test(\"Форма содержит токен CSRF\", () => pm.expect(csrf).to.exist);",
+                  "if (csrf) pm.collectionVariables.set(\"flowCsrf\", csrf[1]);",
+                  "",
+                  "const start = pm.response.text().match(/<input\\b(?=[^>]*\\bname=\"start_date\")(?=[^>]*\\bmin=\"([^\"]+)\")[^>]*>/);",
+                  "pm.test(\"Форма ограничивает дату начала\", () => pm.expect(start).to.exist);",
+                  "if (start) {",
+                  "    pm.collectionVariables.set(\"flowToday\", start[1]);",
+                  "    const day = new Date(start[1] + \"T00:00:00Z\");",
+                  "    day.setUTCDate(day.getUTCDate() - 1);",
+                  "    pm.collectionVariables.set(\"flowYesterday\", day.toISOString().slice(0, 10));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "План задним числом",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/plans/requests/{{flowRequestId}}/create-plan",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "start_date",
+                  "value": "{{flowYesterday}}",
+                  "type": "text"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{flowToday}}",
+                  "type": "text"
+                },
+                {
+                  "key": "goal",
+                  "value": "Проверка плана в Postman",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Сообщение формы\", () => pm.expect(pm.response.text()).to.include(\"Дата начала не может быть раньше сегодняшней даты.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Окончание раньше начала",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/plans/requests/{{flowRequestId}}/create-plan",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "start_date",
+                  "value": "{{flowToday}}",
+                  "type": "text"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{flowYesterday}}",
+                  "type": "text"
+                },
+                {
+                  "key": "goal",
+                  "value": "Проверка плана в Postman",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Сообщение формы\", () => pm.expect(pm.response.text()).to.include(\"Дата окончания должна быть не раньше даты начала.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Создание плана на сегодня",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/plans/requests/{{flowRequestId}}/create-plan",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "start_date",
+                  "value": "{{flowToday}}",
+                  "type": "text"
+                },
+                {
+                  "key": "end_date",
+                  "value": "{{flowToday}}",
+                  "type": "text"
+                },
+                {
+                  "key": "goal",
+                  "value": "Проверка плана в Postman",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 303\", () => pm.response.to.have.status(303));",
+                  "const location = pm.response.headers.get(\"Location\");",
+                  "pm.test(\"Открывается созданный план\", () => pm.expect(location).to.match(/^\\/plans\\/\\d+$/));",
+                  "if (location) pm.collectionVariables.set(\"flowPlan\", location);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Форма назначения",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}{{flowPlan}}/items/new"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const csrf = pm.response.text().match(/<input\\b(?=[^>]*\\bname=\"csrf_token\")(?=[^>]*\\bvalue=\"([^\"]+)\")[^>]*>/);",
+                  "pm.test(\"Форма содержит токен CSRF\", () => pm.expect(csrf).to.exist);",
+                  "if (csrf) pm.collectionVariables.set(\"flowCsrf\", csrf[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Пустое поле минут",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}{{flowPlan}}/items/new",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "Упражнение Postman",
+                  "type": "text"
+                },
+                {
+                  "key": "kind",
+                  "value": "exercise",
+                  "type": "text"
+                },
+                {
+                  "key": "scheduled_date",
+                  "value": "{{flowToday}}",
+                  "type": "text"
+                },
+                {
+                  "key": "equipment_id",
+                  "value": "0",
+                  "type": "text"
+                },
+                {
+                  "key": "duration_minutes",
+                  "value": "",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Сообщение формы\", () => pm.expect(pm.response.text()).to.include(\"Укажите длительность.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ноль минут",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}{{flowPlan}}/items/new",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "Упражнение Postman",
+                  "type": "text"
+                },
+                {
+                  "key": "kind",
+                  "value": "exercise",
+                  "type": "text"
+                },
+                {
+                  "key": "scheduled_date",
+                  "value": "{{flowToday}}",
+                  "type": "text"
+                },
+                {
+                  "key": "equipment_id",
+                  "value": "0",
+                  "type": "text"
+                },
+                {
+                  "key": "duration_minutes",
+                  "value": "0",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Сообщение формы\", () => pm.expect(pm.response.text()).to.include(\"Длительность должна быть от 1 до 1440 минут.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Отрицательная длительность",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}{{flowPlan}}/items/new",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "Упражнение Postman",
+                  "type": "text"
+                },
+                {
+                  "key": "kind",
+                  "value": "exercise",
+                  "type": "text"
+                },
+                {
+                  "key": "scheduled_date",
+                  "value": "{{flowToday}}",
+                  "type": "text"
+                },
+                {
+                  "key": "equipment_id",
+                  "value": "0",
+                  "type": "text"
+                },
+                {
+                  "key": "duration_minutes",
+                  "value": "-1",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Сообщение формы\", () => pm.expect(pm.response.text()).to.include(\"Длительность должна быть от 1 до 1440 минут.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Дробная длительность",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}{{flowPlan}}/items/new",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "Упражнение Postman",
+                  "type": "text"
+                },
+                {
+                  "key": "kind",
+                  "value": "exercise",
+                  "type": "text"
+                },
+                {
+                  "key": "scheduled_date",
+                  "value": "{{flowToday}}",
+                  "type": "text"
+                },
+                {
+                  "key": "equipment_id",
+                  "value": "0",
+                  "type": "text"
+                },
+                {
+                  "key": "duration_minutes",
+                  "value": "1.5",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Сообщение формы\", () => pm.expect(pm.response.text()).to.include(\"Введите целое число минут.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Очень большое целое число",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}{{flowPlan}}/items/new",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "Упражнение Postman",
+                  "type": "text"
+                },
+                {
+                  "key": "kind",
+                  "value": "exercise",
+                  "type": "text"
+                },
+                {
+                  "key": "scheduled_date",
+                  "value": "{{flowToday}}",
+                  "type": "text"
+                },
+                {
+                  "key": "equipment_id",
+                  "value": "0",
+                  "type": "text"
+                },
+                {
+                  "key": "duration_minutes",
+                  "value": "99999999999999999999999999999999999999999999999999999999",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Сообщение формы\", () => pm.expect(pm.response.text()).to.include(\"Длительность должна быть от 1 до 1440 минут.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "На минуту больше предела",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}{{flowPlan}}/items/new",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "Упражнение Postman",
+                  "type": "text"
+                },
+                {
+                  "key": "kind",
+                  "value": "exercise",
+                  "type": "text"
+                },
+                {
+                  "key": "scheduled_date",
+                  "value": "{{flowToday}}",
+                  "type": "text"
+                },
+                {
+                  "key": "equipment_id",
+                  "value": "0",
+                  "type": "text"
+                },
+                {
+                  "key": "duration_minutes",
+                  "value": "1441",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Сообщение формы\", () => pm.expect(pm.response.text()).to.include(\"Длительность должна быть от 1 до 1440 минут.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Дата назначения вне плана",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}{{flowPlan}}/items/new",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "Упражнение Postman",
+                  "type": "text"
+                },
+                {
+                  "key": "kind",
+                  "value": "exercise",
+                  "type": "text"
+                },
+                {
+                  "key": "scheduled_date",
+                  "value": "{{flowYesterday}}",
+                  "type": "text"
+                },
+                {
+                  "key": "equipment_id",
+                  "value": "0",
+                  "type": "text"
+                },
+                {
+                  "key": "duration_minutes",
+                  "value": "15",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Сообщение формы\", () => pm.expect(pm.response.text()).to.include(\"Дата назначения должна входить в срок плана.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Упражнение на 1 минуту",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}{{flowPlan}}/items/new",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "Упражнение Postman",
+                  "type": "text"
+                },
+                {
+                  "key": "kind",
+                  "value": "exercise",
+                  "type": "text"
+                },
+                {
+                  "key": "scheduled_date",
+                  "value": "{{flowToday}}",
+                  "type": "text"
+                },
+                {
+                  "key": "equipment_id",
+                  "value": "0",
+                  "type": "text"
+                },
+                {
+                  "key": "duration_minutes",
+                  "value": "1",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 303\", () => pm.response.to.have.status(303));",
+                  "pm.test(\"Путь перенаправления\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(pm.variables.replaceIn(\"{{flowPlan}}\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Процедура на 1440 минут",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}{{flowPlan}}/items/new",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "Процедура Postman",
+                  "type": "text"
+                },
+                {
+                  "key": "kind",
+                  "value": "procedure",
+                  "type": "text"
+                },
+                {
+                  "key": "scheduled_date",
+                  "value": "{{flowToday}}",
+                  "type": "text"
+                },
+                {
+                  "key": "equipment_id",
+                  "value": "0",
+                  "type": "text"
+                },
+                {
+                  "key": "duration_minutes",
+                  "value": "1440",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 303\", () => pm.response.to.have.status(303));",
+                  "pm.test(\"Путь перенаправления\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(pm.variables.replaceIn(\"{{flowPlan}}\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Сохранённые назначения",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}{{flowPlan}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Оба назначения отображаются\", () => {",
+                  "    pm.expect(pm.response.text()).to.include(\"Упражнение Postman\").and.to.include(\"Процедура Postman\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Кабинет — реабилитолог",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/account"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const csrf = pm.response.text().match(/<input\\b(?=[^>]*\\bname=\"csrf_token\")(?=[^>]*\\bvalue=\"([^\"]+)\")[^>]*>/);",
+                  "pm.test(\"Форма содержит токен CSRF\", () => pm.expect(csrf).to.exist);",
+                  "if (csrf) pm.collectionVariables.set(\"flowCsrf\", csrf[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Выход — реабилитолог",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/logout",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "csrf_token",
+                  "value": "{{flowCsrf}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", () => pm.response.to.have.status(302));",
+                  "pm.test(\"Путь перенаправления\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(pm.variables.replaceIn(\"/\")));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
